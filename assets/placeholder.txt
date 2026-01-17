@@ -1,0 +1,18 @@
+Bu klasör uygulama ikon ve splash screen görsellerini içermelidir.
+
+Gerekli dosyalar:
+- icon.png (1024x1024 px) - Uygulama ikonu
+- splash.png (1284x2778 px) - Splash screen görseli  
+- adaptive-icon.png (1024x1024 px) - Android adaptive icon
+
+Bu dosyaları kendi tasarımlarınızla değiştirin.
+Geçici olarak boş PNG dosyaları oluşturabilirsiniz:
+
+macOS/Linux:
+convert -size 1024x1024 xc:#1a1a2e icon.png
+convert -size 1024x1024 xc:#1a1a2e adaptive-icon.png
+convert -size 1284x2778 xc:#1a1a2e splash.png
+
+Veya online araçlar kullanabilirsiniz:
+https://www.canva.com/
+https://www.figma.com/
