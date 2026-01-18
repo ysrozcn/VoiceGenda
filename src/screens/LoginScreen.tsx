@@ -1,0 +1,395 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  ActivityIndicator,
+  useWindowDimensions,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Colors } from '../constants/colors';
+import { useAuth } from '../context/AuthContext';
+import { AuthStackParamList } from '../navigation/types';
+
+type NavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
+
+const LoginScreen: React.FC = () => {
+  const navigation = useNavigation<NavigationProp>();
+  const { signIn, signInWithGoogle, signInWithApple, loading, error, clearError } = useAuth();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [localError, setLocalError] = useState('');
+
+  const validateForm = () => {
+    if (!email.trim()) {
+      setLocalError('E-posta adresi gerekli');
+      return false;
+    }
+    if (!password) {
+      setLocalError('Şifre gerekli');
+      return false;
+    }
+    if (password.length < 6) {
+      setLocalError('Şifre en az 6 karakter olmalı');
+      return false;
+    }
+    setLocalError('');
+    return true;
+  };
+
+  const handleLogin = async () => {
+    if (!validateForm()) return;
+    
+    try {
+      clearError();
+      await signIn(email.trim(), password);
+    } catch (err) {
+      // Error is handled by AuthContext
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    try {
+      clearError();
+      await signInWithGoogle();
+    } catch (err) {
+      // Error is handled by AuthContext
+    }
+  };
+
+  const handleAppleLogin = async () => {
+    try {
+      clearError();
+      await signInWithApple();
+    } catch (err) {
+      // Error is handled by AuthContext
+    }
+  };
+
+  const displayError = localError || error;
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          isTablet && styles.scrollContentTablet,
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.content, isTablet && styles.contentTablet]}>
+          {/* Logo ve Başlık */}
+          <View style={styles.header}>
+            <View style={[styles.logoContainer, isTablet && styles.logoContainerTablet]}>
+              <Ionicons name="mic" size={isTablet ? 48 : 40} color={Colors.primary} />
+            </View>
+            <Text style={[styles.title, isTablet && styles.titleTablet]}>VoiceBook</Text>
+            <Text style={[styles.subtitle, isTablet && styles.subtitleTablet]}>
+              Sesli notlarınızı yönetin
+            </Text>
+          </View>
+
+          {/* Form */}
+          <View style={styles.form}>
+            {/* Email */}
+            <View style={styles.inputContainer}>
+              <Ionicons
+                name="mail-outline"
+                size={20}
+                color={Colors.textSecondary}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={[styles.input, isTablet && styles.inputTablet]}
+                placeholder="E-posta"
+                placeholderTextColor={Colors.textMuted}
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  setLocalError('');
+                  clearError();
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+
+            {/* Password */}
+            <View style={styles.inputContainer}>
+              <Ionicons
+                name="lock-closed-outline"
+                size={20}
+                color={Colors.textSecondary}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={[styles.input, isTablet && styles.inputTablet]}
+                placeholder="Şifre"
+                placeholderTextColor={Colors.textMuted}
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  setLocalError('');
+                  clearError();
+                }}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity
+                onPress={() => setShowPassword(!showPassword)}
+                style={styles.eyeIcon}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color={Colors.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* Error Message */}
+            {displayError ? (
+              <View style={styles.errorContainer}>
+                <Ionicons name="alert-circle" size={16} color={Colors.error} />
+                <Text style={styles.errorText}>{displayError}</Text>
+              </View>
+            ) : null}
+
+            {/* Login Button */}
+            <TouchableOpacity
+              style={[styles.button, styles.primaryButton, loading && styles.buttonDisabled]}
+              onPress={handleLogin}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={Colors.textPrimary} />
+              ) : (
+                <Text style={styles.buttonText}>Giriş Yap</Text>
+              )}
+            </TouchableOpacity>
+
+            {/* Divider */}
+            <View style={styles.divider}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>veya</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            {/* Social Login Buttons */}
+            <TouchableOpacity
+              style={[styles.button, styles.socialButton, styles.googleButton]}
+              onPress={handleGoogleLogin}
+              disabled={loading}
+            >
+              <Ionicons name="logo-google" size={20} color="#DB4437" />
+              <Text style={styles.socialButtonText}>Google ile devam et</Text>
+            </TouchableOpacity>
+
+            {Platform.OS === 'ios' && (
+              <TouchableOpacity
+                style={[styles.button, styles.socialButton, styles.appleButton]}
+                onPress={handleAppleLogin}
+                disabled={loading}
+              >
+                <Ionicons name="logo-apple" size={20} color={Colors.textPrimary} />
+                <Text style={[styles.socialButtonText, styles.appleButtonText]}>
+                  Apple ile devam et
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Register Link */}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Hesabınız yok mu? </Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+              <Text style={styles.footerLink}>Kayıt Ol</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  scrollContentTablet: {
+    padding: 48,
+  },
+  content: {
+    width: '100%',
+  },
+  contentTablet: {
+    maxWidth: 480,
+    alignSelf: 'center',
+  },
+  header: {
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  logoContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 24,
+    backgroundColor: Colors.primary + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  logoContainerTablet: {
+    width: 100,
+    height: 100,
+    borderRadius: 28,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
+    marginBottom: 8,
+  },
+  titleTablet: {
+    fontSize: 40,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: Colors.textSecondary,
+  },
+  subtitleTablet: {
+    fontSize: 18,
+  },
+  form: {
+    marginBottom: 24,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+  },
+  inputIcon: {
+    marginRight: 12,
+  },
+  input: {
+    flex: 1,
+    height: 52,
+    fontSize: 16,
+    color: Colors.textPrimary,
+  },
+  inputTablet: {
+    height: 56,
+    fontSize: 17,
+  },
+  eyeIcon: {
+    padding: 8,
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.error + '15',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: Colors.error,
+    fontSize: 14,
+    marginLeft: 8,
+    flex: 1,
+  },
+  button: {
+    height: 52,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  primaryButton: {
+    backgroundColor: Colors.primary,
+  },
+  buttonDisabled: {
+    opacity: 0.7,
+  },
+  buttonText: {
+    color: Colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 24,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.border,
+  },
+  dividerText: {
+    color: Colors.textMuted,
+    fontSize: 14,
+    marginHorizontal: 16,
+  },
+  socialButton: {
+    backgroundColor: Colors.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 12,
+  },
+  googleButton: {},
+  appleButton: {
+    backgroundColor: Colors.textPrimary,
+  },
+  socialButtonText: {
+    color: Colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '500',
+    marginLeft: 12,
+  },
+  appleButtonText: {
+    color: Colors.background,
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  footerText: {
+    color: Colors.textSecondary,
+    fontSize: 14,
+  },
+  footerLink: {
+    color: Colors.primary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});
+
+export default LoginScreen;

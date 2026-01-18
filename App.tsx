@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { AppProvider, useApp } from './src/context/AppContext';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import { isOnboardingComplete } from './src/utils/storage';
@@ -9,6 +10,7 @@ import { Colors } from './src/constants/colors';
 
 const AppContent: React.FC = () => {
   const { state } = useApp();
+  const { user, loading: authLoading } = useAuth();
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -25,7 +27,7 @@ const AppContent: React.FC = () => {
   };
 
   // Loading state
-  if (showOnboarding === null || state.isLoading) {
+  if (showOnboarding === null || state.isLoading || authLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={Colors.primary} />
@@ -33,8 +35,8 @@ const AppContent: React.FC = () => {
     );
   }
 
-  // Onboarding
-  if (showOnboarding) {
+  // Onboarding (sadece giriş yapmamış kullanıcılar için)
+  if (showOnboarding && !user) {
     return <OnboardingScreen onComplete={handleOnboardingComplete} />;
   }
 
@@ -44,10 +46,12 @@ const AppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <StatusBar style="light" />
-      <AppContent />
-    </AppProvider>
+    <AuthProvider>
+      <AppProvider>
+        <StatusBar style="light" />
+        <AppContent />
+      </AppProvider>
+    </AuthProvider>
   );
 }
 

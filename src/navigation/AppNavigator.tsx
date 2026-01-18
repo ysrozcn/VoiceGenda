@@ -1,53 +1,83 @@
 import React from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
-import { RootStackParamList, MainTabParamList } from './types';
+import { RootStackParamList, MainTabParamList, AuthStackParamList } from './types';
+import { useAuth } from '../context/AuthContext';
 
-// Screens
+// Main Screens
 import HomeScreen from '../screens/HomeScreen';
 import CalendarScreen from '../screens/CalendarScreen';
 import TopicsScreen from '../screens/TopicsScreen';
+import ProfileScreen from '../screens/ProfileScreen';
 import RecordScreen from '../screens/RecordScreen';
 import NoteDetailScreen from '../screens/NoteDetailScreen';
 import TopicNotesScreen from '../screens/TopicNotesScreen';
 import QuizScreen from '../screens/QuizScreen';
 import MindMapScreen from '../screens/MindMapScreen';
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
-const Tab = createBottomTabNavigator<MainTabParamList>();
+// Auth Screens
+import LoginScreen from '../screens/LoginScreen';
+import RegisterScreen from '../screens/RegisterScreen';
 
-const { width } = Dimensions.get('window');
-const isTablet = width >= 768;
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
+const Tab = createBottomTabNavigator<MainTabParamList>();
 
 interface TabIconProps {
   focused: boolean;
   iconName: keyof typeof Ionicons.glyphMap;
   iconNameFocused: keyof typeof Ionicons.glyphMap;
   label: string;
+  isTablet: boolean;
 }
 
-const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, label }) => (
-  <View style={styles.tabIconContainer}>
+const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, label, isTablet }) => (
+  <View style={[styles.tabIconContainer, isTablet && styles.tabIconContainerTablet]}>
     <Ionicons
       name={focused ? iconNameFocused : iconName}
-      size={isTablet ? 28 : 24}
+      size={isTablet ? 26 : 24}
       color={focused ? Colors.primary : Colors.textMuted}
     />
-    <Text style={[styles.tabLabel, focused && styles.tabLabelFocused]}>{label}</Text>
+    <Text 
+      style={[
+        styles.tabLabel, 
+        isTablet && styles.tabLabelTablet,
+        focused && styles.tabLabelFocused
+      ]}
+      numberOfLines={1}
+    >
+      {label}
+    </Text>
   </View>
 );
 
 const MainTabs: React.FC = () => {
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+  
+  // Tablet için tab bar genişliğini sınırla
+  const tabBarMaxWidth = isTablet ? Math.min(width, 600) : width;
+  const tabBarHorizontalMargin = isTablet ? (width - tabBarMaxWidth) / 2 : 0;
+  
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: [
+          styles.tabBar,
+          isTablet && styles.tabBarTablet,
+          isTablet && {
+            marginHorizontal: tabBarHorizontalMargin,
+            borderRadius: 24,
+            bottom: 20,
+          }
+        ],
         tabBarShowLabel: false,
+        tabBarItemStyle: isTablet ? styles.tabBarItemTablet : undefined,
       }}
     >
       <Tab.Screen
@@ -55,7 +85,7 @@ const MainTabs: React.FC = () => {
         component={HomeScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconName="home-outline" iconNameFocused="home" label="Ana Sayfa" />
+            <TabIcon focused={focused} iconName="home-outline" iconNameFocused="home" label="Ana Sayfa" isTablet={isTablet} />
           ),
         }}
       />
@@ -64,7 +94,7 @@ const MainTabs: React.FC = () => {
         component={CalendarScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconName="calendar-outline" iconNameFocused="calendar" label="Ajanda" />
+            <TabIcon focused={focused} iconName="calendar-outline" iconNameFocused="calendar" label="Ajanda" isTablet={isTablet} />
           ),
         }}
       />
@@ -73,7 +103,16 @@ const MainTabs: React.FC = () => {
         component={TopicsScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconName="folder-outline" iconNameFocused="folder" label="Kategoriler" />
+            <TabIcon focused={focused} iconName="folder-outline" iconNameFocused="folder" label="Kategoriler" isTablet={isTablet} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabIcon focused={focused} iconName="person-outline" iconNameFocused="person" label="Profil" isTablet={isTablet} />
           ),
         }}
       />
@@ -81,43 +120,81 @@ const MainTabs: React.FC = () => {
   );
 };
 
-const AppNavigator: React.FC = () => {
+// Auth Navigator - Giriş yapmamış kullanıcılar için
+const AuthNavigator: React.FC = () => {
   return (
-    <NavigationContainer>
-      <Stack.Navigator
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: Colors.background },
+    <AuthStack.Navigator
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: Colors.background },
+        animation: 'slide_from_right',
+      }}
+    >
+      <AuthStack.Screen name="Login" component={LoginScreen} />
+      <AuthStack.Screen name="Register" component={RegisterScreen} />
+    </AuthStack.Navigator>
+  );
+};
+
+// Main Navigator - Giriş yapmış kullanıcılar için
+const MainNavigator: React.FC = () => {
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: Colors.background },
+        animation: 'slide_from_right',
+      }}
+    >
+      <Stack.Screen name="MainTabs" component={MainTabs} />
+      <Stack.Screen
+        name="Record"
+        component={RecordScreen}
+        options={{
+          animation: 'slide_from_bottom',
+          presentation: 'modal',
+        }}
+      />
+      <Stack.Screen name="NoteDetail" component={NoteDetailScreen} />
+      <Stack.Screen name="TopicNotes" component={TopicNotesScreen} />
+      <Stack.Screen
+        name="Quiz"
+        component={QuizScreen}
+        options={{
+          animation: 'slide_from_bottom',
+          presentation: 'modal',
+        }}
+      />
+      <Stack.Screen
+        name="MindMap"
+        component={MindMapScreen}
+        options={{
           animation: 'slide_from_right',
         }}
-      >
-        <Stack.Screen name="MainTabs" component={MainTabs} />
-        <Stack.Screen
-          name="Record"
-          component={RecordScreen}
-          options={{
-            animation: 'slide_from_bottom',
-            presentation: 'modal',
-          }}
-        />
-        <Stack.Screen name="NoteDetail" component={NoteDetailScreen} />
-        <Stack.Screen name="TopicNotes" component={TopicNotesScreen} />
-        <Stack.Screen
-          name="Quiz"
-          component={QuizScreen}
-          options={{
-            animation: 'slide_from_bottom',
-            presentation: 'modal',
-          }}
-        />
-        <Stack.Screen
-          name="MindMap"
-          component={MindMapScreen}
-          options={{
-            animation: 'slide_from_right',
-          }}
-        />
-      </Stack.Navigator>
+      />
+    </Stack.Navigator>
+  );
+};
+
+// Loading Screen
+const LoadingScreen: React.FC = () => (
+  <View style={styles.loadingContainer}>
+    <ActivityIndicator size="large" color={Colors.primary} />
+  </View>
+);
+
+const AppNavigator: React.FC = () => {
+  const { user, loading } = useAuth();
+
+  return (
+    <NavigationContainer>
+      {loading ? (
+        <LoadingScreen />
+      ) : user ? (
+        <MainNavigator />
+      ) : (
+        <AuthNavigator />
+      )}
     </NavigationContainer>
   );
 };
@@ -127,9 +204,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.backgroundSecondary,
     borderTopColor: Colors.border,
     borderTopWidth: 1,
-    height: isTablet ? 90 : 80,
-    paddingBottom: isTablet ? 24 : 20,
-    paddingTop: isTablet ? 12 : 10,
+    height: 80,
+    paddingBottom: 20,
+    paddingTop: 10,
     position: 'absolute',
     bottom: 0,
     left: 0,
@@ -137,18 +214,44 @@ const styles = StyleSheet.create({
     elevation: 0,
     shadowOpacity: 0,
   },
+  tabBarTablet: {
+    height: 70,
+    paddingBottom: 12,
+    paddingTop: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  tabBarItemTablet: {
+    paddingHorizontal: 16,
+  },
   tabIconContainer: {
     alignItems: 'center',
     justifyContent: 'center',
+    minWidth: 60,
+  },
+  tabIconContainerTablet: {
+    flexDirection: 'row',
+    minWidth: 100,
+    gap: 8,
   },
   tabLabel: {
-    fontSize: isTablet ? 13 : 11,
+    fontSize: 11,
     color: Colors.textMuted,
     fontWeight: '500',
     marginTop: 4,
   },
+  tabLabelTablet: {
+    fontSize: 14,
+    marginTop: 0,
+  },
   tabLabelFocused: {
     color: Colors.primary,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: Colors.background,
   },
 });
 

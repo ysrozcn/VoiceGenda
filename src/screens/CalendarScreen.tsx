@@ -38,8 +38,8 @@ const CalendarScreen: React.FC = () => {
   
   // Dinamik gün boyutu hesaplama
   const horizontalPadding = isTablet ? 60 : 20;
-  const dayGap = isTablet ? 8 : 4;
-  const DAY_SIZE = (width - (horizontalPadding * 2) - (dayGap * 6)) / 7;
+  const calendarWidth = width - (horizontalPadding * 2) - 40; // 40 = calendarCard marginHorizontal * 2
+  const DAY_SIZE = calendarWidth / 7;
   
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -225,7 +225,7 @@ const CalendarScreen: React.FC = () => {
         </View>
 
         {/* Week days header */}
-        <View style={[styles.weekHeader, { paddingHorizontal: horizontalPadding }]}>
+        <View style={styles.weekHeader}>
           {weekDays.map((day, index) => (
             <View key={index} style={[styles.weekDayCell, { width: DAY_SIZE }]}>
               <Text style={[
@@ -238,7 +238,7 @@ const CalendarScreen: React.FC = () => {
         </View>
 
         {/* Calendar grid */}
-        <View style={[styles.calendarGrid, { paddingHorizontal: horizontalPadding, gap: dayGap }]}>
+        <View style={styles.calendarGrid}>
           {calendarDays.map((day, index) => renderDay(day, index))}
         </View>
       </View>
@@ -372,11 +372,13 @@ const styles = StyleSheet.create({
   },
   weekHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'center',
     marginBottom: 8,
+    paddingHorizontal: 16,
   },
   weekDayCell: {
     alignItems: 'center',
+    justifyContent: 'center',
   },
   weekDayText: {
     fontSize: 12,
@@ -392,7 +394,8 @@ const styles = StyleSheet.create({
   calendarGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   dayCell: {
     justifyContent: 'center',

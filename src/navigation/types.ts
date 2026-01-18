@@ -1,3 +1,10 @@
+// Auth Stack - Giriş yapmamış kullanıcılar için
+export type AuthStackParamList = {
+  Login: undefined;
+  Register: undefined;
+};
+
+// Main Stack - Giriş yapmış kullanıcılar için
 export type RootStackParamList = {
   MainTabs: undefined;
   Record: undefined;
@@ -11,4 +18,5 @@ export type MainTabParamList = {
   Home: undefined;
   Calendar: undefined;
   Topics: undefined;
+  Profile: undefined;
 };

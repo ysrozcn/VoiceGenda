@@ -6,3 +6,6 @@ export { default as NoteDetailScreen } from './NoteDetailScreen';
 export { default as TopicNotesScreen } from './TopicNotesScreen';
 export { default as QuizScreen } from './QuizScreen';
 export { default as OnboardingScreen } from './OnboardingScreen';
+export { default as LoginScreen } from './LoginScreen';
+export { default as RegisterScreen } from './RegisterScreen';
+export { default as ProfileScreen } from './ProfileScreen';
