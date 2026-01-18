@@ -9,9 +9,11 @@ import {
   TextInput,
   ScrollView,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 // uuid yerine basit ID üretici - React Native uyumluluğu için
 const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
@@ -26,6 +28,8 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const TopicsScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const { state, addTopic, updateTopic, deleteTopic, getNotesByTopic } = useApp();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const [showModal, setShowModal] = useState(false);
   const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
@@ -102,18 +106,18 @@ const TopicsScreen: React.FC = () => {
 
     return (
       <TouchableOpacity
-        style={styles.topicCard}
+        style={[styles.topicCard, isTablet && styles.topicCardTablet]}
         onPress={() => navigation.navigate('TopicNotes', { topicId: item.id })}
         onLongPress={() => !isDefault && openEditModal(item)}
         activeOpacity={0.7}
       >
-        <View style={[styles.topicIconContainer, { backgroundColor: item.color + '30' }]}>
-          <Text style={styles.topicIcon}>{item.icon}</Text>
+        <View style={[styles.topicIconContainer, isTablet && styles.topicIconContainerTablet, { backgroundColor: item.color + '30' }]}>
+          <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{item.icon}</Text>
         </View>
 
         <View style={styles.topicInfo}>
-          <Text style={styles.topicName}>{item.name}</Text>
-          <Text style={styles.topicNoteCount}>
+          <Text style={[styles.topicName, isTablet && styles.topicNameTablet]}>{item.name}</Text>
+          <Text style={[styles.topicNoteCount, isTablet && styles.topicNoteCountTablet]}>
             {noteCount} not
           </Text>
         </View>
@@ -124,10 +128,10 @@ const TopicsScreen: React.FC = () => {
               style={styles.deleteButton}
               onPress={() => handleDelete(item)}
             >
-              <Text style={styles.deleteButtonText}>🗑️</Text>
+              <Ionicons name="trash-outline" size={isTablet ? 22 : 18} color={Colors.error} />
             </TouchableOpacity>
           )}
-          <Text style={styles.chevron}>›</Text>
+          <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
         </View>
       </TouchableOpacity>
     );
@@ -136,10 +140,10 @@ const TopicsScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Kategoriler</Text>
-        <TouchableOpacity style={styles.addButton} onPress={openAddModal}>
-          <Text style={styles.addButtonText}>+</Text>
+      <View style={[styles.header, isTablet && styles.headerTablet]}>
+        <Text style={[styles.title, isTablet && styles.titleTablet]}>Kategoriler</Text>
+        <TouchableOpacity style={[styles.addButton, isTablet && styles.addButtonTablet]} onPress={openAddModal}>
+          <Ionicons name="add" size={isTablet ? 28 : 24} color={Colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -148,8 +152,11 @@ const TopicsScreen: React.FC = () => {
         data={state.topics}
         renderItem={renderTopic}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, isTablet && styles.listContentTablet]}
         showsVerticalScrollIndicator={false}
+        numColumns={isTablet ? 2 : 1}
+        key={isTablet ? 'tablet' : 'phone'}
+        columnWrapperStyle={isTablet ? styles.columnWrapper : undefined}
       />
 
       {/* Add/Edit Modal */}
@@ -160,21 +167,21 @@ const TopicsScreen: React.FC = () => {
         onRequestClose={() => setShowModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, isTablet && styles.modalContentTablet]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
+              <Text style={[styles.modalTitle, isTablet && styles.modalTitleTablet]}>
                 {editingTopic ? 'Kategoriyi Düzenle' : 'Yeni Kategori'}
               </Text>
-              <TouchableOpacity onPress={() => setShowModal(false)}>
-                <Text style={styles.modalClose}>✕</Text>
+              <TouchableOpacity onPress={() => setShowModal(false)} style={styles.modalCloseButton}>
+                <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
               {/* Name input */}
-              <Text style={styles.inputLabel}>Kategori Adı</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Kategori Adı</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, isTablet && styles.inputTablet]}
                 value={topicName}
                 onChangeText={setTopicName}
                 placeholder="Örn: Matematik Notları"
@@ -182,56 +189,59 @@ const TopicsScreen: React.FC = () => {
               />
 
               {/* Icon selection */}
-              <Text style={styles.inputLabel}>İkon</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>İkon</Text>
               <View style={styles.iconGrid}>
                 {TopicIcons.map((icon, index) => (
                   <TouchableOpacity
                     key={index}
                     style={[
                       styles.iconOption,
+                      isTablet && styles.iconOptionTablet,
                       selectedIcon === icon && styles.iconOptionSelected,
                     ]}
                     onPress={() => setSelectedIcon(icon)}
                   >
-                    <Text style={styles.iconOptionText}>{icon}</Text>
+                    <Text style={[styles.iconOptionText, isTablet && styles.iconOptionTextTablet]}>{icon}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
               {/* Color selection */}
-              <Text style={styles.inputLabel}>Renk</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Renk</Text>
               <View style={styles.colorGrid}>
                 {Colors.topicColors.map((color, index) => (
                   <TouchableOpacity
                     key={index}
                     style={[
                       styles.colorOption,
+                      isTablet && styles.colorOptionTablet,
                       { backgroundColor: color },
                       selectedColor === color && styles.colorOptionSelected,
                     ]}
                     onPress={() => setSelectedColor(color)}
                   >
                     {selectedColor === color && (
-                      <Text style={styles.colorCheck}>✓</Text>
+                      <Ionicons name="checkmark" size={isTablet ? 22 : 18} color={Colors.textPrimary} />
                     )}
                   </TouchableOpacity>
                 ))}
               </View>
 
               {/* Preview */}
-              <Text style={styles.inputLabel}>Önizleme</Text>
-              <View style={styles.preview}>
-                <View style={[styles.previewIcon, { backgroundColor: selectedColor + '30' }]}>
-                  <Text style={styles.previewIconText}>{selectedIcon}</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Önizleme</Text>
+              <View style={[styles.preview, isTablet && styles.previewTablet]}>
+                <View style={[styles.previewIcon, isTablet && styles.previewIconTablet, { backgroundColor: selectedColor + '30' }]}>
+                  <Text style={[styles.previewIconText, isTablet && styles.previewIconTextTablet]}>{selectedIcon}</Text>
                 </View>
-                <Text style={[styles.previewName, { color: selectedColor }]}>
+                <Text style={[styles.previewName, isTablet && styles.previewNameTablet, { color: selectedColor }]}>
                   {topicName || 'Kategori Adı'}
                 </Text>
               </View>
             </ScrollView>
 
-            <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-              <Text style={styles.saveButtonText}>
+            <TouchableOpacity style={[styles.saveButton, isTablet && styles.saveButtonTablet]} onPress={handleSave}>
+              <Ionicons name={editingTopic ? 'refresh' : 'add-circle'} size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
+              <Text style={[styles.saveButtonText, isTablet && styles.saveButtonTextTablet]}>
                 {editingTopic ? 'Güncelle' : 'Oluştur'}
               </Text>
             </TouchableOpacity>
@@ -255,10 +265,18 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 20,
   },
+  headerTablet: {
+    paddingHorizontal: 40,
+    paddingTop: 70,
+    paddingBottom: 28,
+  },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
     color: Colors.textPrimary,
+  },
+  titleTablet: {
+    fontSize: 36,
   },
   addButton: {
     width: 44,
@@ -268,14 +286,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  addButtonText: {
-    fontSize: 24,
-    color: Colors.textPrimary,
-    fontWeight: '300',
+  addButtonTablet: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
   },
   listContent: {
     paddingHorizontal: 20,
     paddingBottom: 100,
+  },
+  listContentTablet: {
+    paddingHorizontal: 40,
+  },
+  columnWrapper: {
+    gap: 16,
   },
   topicCard: {
     flexDirection: 'row',
@@ -287,6 +311,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  topicCardTablet: {
+    flex: 1,
+    padding: 20,
+    borderRadius: 20,
+    marginBottom: 16,
+  },
   topicIconContainer: {
     width: 50,
     height: 50,
@@ -295,8 +325,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 16,
   },
+  topicIconContainerTablet: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    marginRight: 20,
+  },
   topicIcon: {
     fontSize: 24,
+  },
+  topicIconTablet: {
+    fontSize: 28,
   },
   topicInfo: {
     flex: 1,
@@ -307,9 +346,16 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginBottom: 4,
   },
+  topicNameTablet: {
+    fontSize: 18,
+    marginBottom: 6,
+  },
   topicNoteCount: {
     fontSize: 13,
     color: Colors.textSecondary,
+  },
+  topicNoteCountTablet: {
+    fontSize: 15,
   },
   topicActions: {
     flexDirection: 'row',
@@ -318,13 +364,6 @@ const styles = StyleSheet.create({
   deleteButton: {
     padding: 8,
     marginRight: 8,
-  },
-  deleteButtonText: {
-    fontSize: 18,
-  },
-  chevron: {
-    fontSize: 24,
-    color: Colors.textMuted,
   },
   modalOverlay: {
     flex: 1,
@@ -336,6 +375,13 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '85%',
+  },
+  modalContentTablet: {
+    maxWidth: 600,
+    alignSelf: 'center',
+    width: '100%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -350,9 +396,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.textPrimary,
   },
-  modalClose: {
-    fontSize: 24,
-    color: Colors.textSecondary,
+  modalTitleTablet: {
+    fontSize: 22,
+  },
+  modalCloseButton: {
+    padding: 4,
   },
   modalBody: {
     padding: 20,
@@ -363,6 +411,10 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: 10,
   },
+  inputLabelTablet: {
+    fontSize: 16,
+    marginBottom: 12,
+  },
   input: {
     backgroundColor: Colors.backgroundTertiary,
     borderRadius: 12,
@@ -372,6 +424,12 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  inputTablet: {
+    padding: 18,
+    fontSize: 18,
+    borderRadius: 14,
+    marginBottom: 28,
   },
   iconGrid: {
     flexDirection: 'row',
@@ -389,11 +447,19 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
+  iconOptionTablet: {
+    width: 60,
+    height: 60,
+    borderRadius: 14,
+  },
   iconOptionSelected: {
     borderColor: Colors.primary,
   },
   iconOptionText: {
     fontSize: 24,
+  },
+  iconOptionTextTablet: {
+    fontSize: 28,
   },
   colorGrid: {
     flexDirection: 'row',
@@ -410,13 +476,14 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: 'transparent',
   },
+  colorOptionTablet: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 4,
+  },
   colorOptionSelected: {
     borderColor: Colors.textPrimary,
-  },
-  colorCheck: {
-    fontSize: 18,
-    color: Colors.textPrimary,
-    fontWeight: 'bold',
   },
   preview: {
     flexDirection: 'row',
@@ -426,6 +493,11 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 20,
   },
+  previewTablet: {
+    padding: 20,
+    borderRadius: 16,
+    marginBottom: 24,
+  },
   previewIcon: {
     width: 44,
     height: 44,
@@ -434,14 +506,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 14,
   },
+  previewIconTablet: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    marginRight: 18,
+  },
   previewIconText: {
     fontSize: 20,
+  },
+  previewIconTextTablet: {
+    fontSize: 24,
   },
   previewName: {
     fontSize: 16,
     fontWeight: '600',
   },
+  previewNameTablet: {
+    fontSize: 18,
+  },
   saveButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
     backgroundColor: Colors.primary,
     marginHorizontal: 20,
     marginBottom: 40,
@@ -449,10 +535,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
   },
+  saveButtonTablet: {
+    paddingVertical: 18,
+    borderRadius: 14,
+    marginBottom: 50,
+  },
   saveButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
+  },
+  saveButtonTextTablet: {
+    fontSize: 18,
   },
 });
 

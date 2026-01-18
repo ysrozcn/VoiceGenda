@@ -5,9 +5,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
+  useWindowDimensions,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { formatDateTime, formatDuration } from '../utils/dateUtils';
@@ -21,6 +23,8 @@ const TopicNotesScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { topicId } = route.params;
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const { getTopicById, getNotesByTopic } = useApp();
   const topic = getTopicById(topicId);
@@ -38,34 +42,34 @@ const TopicNotesScreen: React.FC = () => {
 
   const renderNote = ({ item }: { item: VoiceNote }) => (
     <TouchableOpacity
-      style={styles.noteCard}
+      style={[styles.noteCard, isTablet && styles.noteCardTablet]}
       onPress={() => navigation.navigate('NoteDetail', { noteId: item.id })}
       activeOpacity={0.7}
     >
-      <Text style={styles.noteTitle} numberOfLines={2}>
+      <Text style={[styles.noteTitle, isTablet && styles.noteTitleTablet]} numberOfLines={2}>
         {item.title}
       </Text>
 
-      <Text style={styles.noteDate}>
+      <Text style={[styles.noteDate, isTablet && styles.noteDateTablet]}>
         {formatDateTime(new Date(item.createdAt))}
       </Text>
 
       <View style={styles.noteFooter}>
         <View style={styles.durationContainer}>
-          <Text style={styles.durationIcon}>🎙️</Text>
-          <Text style={styles.durationText}>{formatDuration(item.duration)}</Text>
+          <Ionicons name="mic" size={isTablet ? 16 : 14} color={Colors.textSecondary} />
+          <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>{formatDuration(item.duration)}</Text>
         </View>
 
         {item.summary && (
           <View style={styles.summaryBadge}>
-            <Text style={styles.summaryIcon}>✨</Text>
-            <Text style={styles.summaryText}>Özet</Text>
+            <Ionicons name="sparkles" size={isTablet ? 14 : 12} color={Colors.accent} />
+            <Text style={[styles.summaryText, isTablet && styles.summaryTextTablet]}>Özet</Text>
           </View>
         )}
       </View>
 
       {item.summary && (
-        <Text style={styles.summaryPreview} numberOfLines={2}>
+        <Text style={[styles.summaryPreview, isTablet && styles.summaryPreviewTablet]} numberOfLines={2}>
           {item.summary.detailedSummary}
         </Text>
       )}
@@ -75,37 +79,43 @@ const TopicNotesScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backButton}>←</Text>
+      <View style={[styles.header, isTablet && styles.headerTablet]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButtonContainer}>
+          <Ionicons name="arrow-back" size={isTablet ? 28 : 24} color={Colors.textPrimary} />
         </TouchableOpacity>
         <View style={[styles.topicBadge, { backgroundColor: topic.color + '30' }]}>
-          <Text style={styles.topicIcon}>{topic.icon}</Text>
-          <Text style={[styles.topicName, { color: topic.color }]}>{topic.name}</Text>
+          <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{topic.icon}</Text>
+          <Text style={[styles.topicName, isTablet && styles.topicNameTablet, { color: topic.color }]}>{topic.name}</Text>
         </View>
-        <View style={{ width: 40 }} />
+        <View style={{ width: isTablet ? 48 : 40 }} />
       </View>
 
       {/* Stats */}
-      <View style={styles.statsContainer}>
-        <Text style={styles.statsText}>
-          {notes.length} not
-        </Text>
+      <View style={[styles.statsContainer, isTablet && styles.statsContainerTablet]}>
+        <View style={styles.statsRow}>
+          <Ionicons name="documents-outline" size={isTablet ? 18 : 16} color={Colors.textSecondary} />
+          <Text style={[styles.statsText, isTablet && styles.statsTextTablet]}>
+            {notes.length} not
+          </Text>
+        </View>
       </View>
 
       {/* Notes list */}
       {notes.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyIcon}>📭</Text>
-          <Text style={styles.emptyTitle}>Henüz not yok</Text>
-          <Text style={styles.emptyDescription}>
+          <View style={styles.emptyIconContainer}>
+            <Ionicons name="mail-open-outline" size={isTablet ? 72 : 56} color={Colors.textMuted} />
+          </View>
+          <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>Henüz not yok</Text>
+          <Text style={[styles.emptyDescription, isTablet && styles.emptyDescriptionTablet]}>
             Bu kategoride henüz sesli not bulunmuyor
           </Text>
           <TouchableOpacity
-            style={styles.emptyButton}
+            style={[styles.emptyButton, isTablet && styles.emptyButtonTablet]}
             onPress={() => navigation.navigate('Record')}
           >
-            <Text style={styles.emptyButtonText}>Kayıt Başlat</Text>
+            <Ionicons name="mic" size={isTablet ? 20 : 16} color={Colors.textPrimary} style={{ marginRight: 8 }} />
+            <Text style={[styles.emptyButtonText, isTablet && styles.emptyButtonTextTablet]}>Kayıt Başlat</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -113,7 +123,7 @@ const TopicNotesScreen: React.FC = () => {
           data={notes}
           renderItem={renderNote}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, isTablet && styles.listContentTablet]}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -134,9 +144,13 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 16,
   },
-  backButton: {
-    fontSize: 28,
-    color: Colors.textPrimary,
+  headerTablet: {
+    paddingHorizontal: 40,
+    paddingTop: 70,
+    paddingBottom: 20,
+  },
+  backButtonContainer: {
+    padding: 4,
   },
   topicBadge: {
     flexDirection: 'row',
@@ -149,21 +163,47 @@ const styles = StyleSheet.create({
     fontSize: 18,
     marginRight: 8,
   },
+  topicIconTablet: {
+    fontSize: 22,
+    marginRight: 10,
+  },
   topicName: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  topicNameTablet: {
+    fontSize: 20,
   },
   statsContainer: {
     paddingHorizontal: 20,
     marginBottom: 16,
   },
+  statsContainerTablet: {
+    paddingHorizontal: 40,
+    marginBottom: 24,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   statsText: {
     fontSize: 14,
     color: Colors.textSecondary,
+    marginLeft: 8,
+  },
+  statsTextTablet: {
+    fontSize: 16,
+    marginLeft: 10,
   },
   listContent: {
     paddingHorizontal: 20,
     paddingBottom: 100,
+  },
+  listContentTablet: {
+    paddingHorizontal: 40,
+    maxWidth: 900,
+    alignSelf: 'center',
+    width: '100%',
   },
   noteCard: {
     backgroundColor: Colors.backgroundSecondary,
@@ -173,6 +213,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  noteCardTablet: {
+    padding: 20,
+    borderRadius: 20,
+    marginBottom: 16,
+  },
   noteTitle: {
     fontSize: 17,
     fontWeight: '600',
@@ -180,10 +225,19 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     lineHeight: 24,
   },
+  noteTitleTablet: {
+    fontSize: 20,
+    marginBottom: 10,
+    lineHeight: 28,
+  },
   noteDate: {
     fontSize: 13,
     color: Colors.textSecondary,
     marginBottom: 12,
+  },
+  noteDateTablet: {
+    fontSize: 15,
+    marginBottom: 16,
   },
   noteFooter: {
     flexDirection: 'row',
@@ -195,13 +249,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 16,
   },
-  durationIcon: {
-    fontSize: 14,
-    marginRight: 6,
-  },
   durationText: {
     fontSize: 13,
     color: Colors.textSecondary,
+    marginLeft: 6,
+  },
+  durationTextTablet: {
+    fontSize: 15,
+    marginLeft: 8,
   },
   summaryBadge: {
     flexDirection: 'row',
@@ -211,13 +266,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 12,
   },
-  summaryIcon: {
-    fontSize: 12,
-    marginRight: 4,
-  },
   summaryText: {
     fontSize: 12,
     color: Colors.accent,
+    marginLeft: 4,
+  },
+  summaryTextTablet: {
+    fontSize: 14,
+    marginLeft: 6,
   },
   summaryPreview: {
     fontSize: 13,
@@ -226,14 +282,24 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontStyle: 'italic',
   },
+  summaryPreviewTablet: {
+    fontSize: 15,
+    lineHeight: 24,
+    marginTop: 12,
+  },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 40,
   },
-  emptyIcon: {
-    fontSize: 64,
+  emptyIconContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: Colors.backgroundSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 24,
   },
   emptyTitle: {
@@ -242,6 +308,10 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginBottom: 8,
   },
+  emptyTitleTablet: {
+    fontSize: 28,
+    marginBottom: 12,
+  },
   emptyDescription: {
     fontSize: 14,
     color: Colors.textSecondary,
@@ -249,16 +319,32 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: 32,
   },
+  emptyDescriptionTablet: {
+    fontSize: 18,
+    lineHeight: 28,
+    marginBottom: 40,
+    maxWidth: 400,
+  },
   emptyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Colors.primary,
     paddingVertical: 14,
     paddingHorizontal: 32,
     borderRadius: 12,
   },
+  emptyButtonTablet: {
+    paddingVertical: 18,
+    paddingHorizontal: 40,
+    borderRadius: 16,
+  },
   emptyButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
+  },
+  emptyButtonTextTablet: {
+    fontSize: 18,
   },
   errorText: {
     color: Colors.error,

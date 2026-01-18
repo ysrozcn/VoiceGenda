@@ -6,14 +6,14 @@ import {
   TouchableOpacity,
   FlatList,
   Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import {
   format,
   startOfMonth,
   endOfMonth,
-  startOfWeek,
-  endOfWeek,
-  addDays,
+  eachDayOfInterval,
+  getDay,
   isSameMonth,
   isSameDay,
   addMonths,
@@ -22,6 +22,7 @@ import {
 import { tr } from 'date-fns/locale';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { formatTime, formatDuration } from '../utils/dateUtils';
@@ -29,12 +30,17 @@ import { RootStackParamList } from '../navigation/types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-const { width } = Dimensions.get('window');
-const DAY_SIZE = (width - 40 - 48) / 7;
-
 const CalendarScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const { state, getTopicById } = useApp();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+  
+  // Dinamik gün boyutu hesaplama
+  const horizontalPadding = isTablet ? 60 : 20;
+  const dayGap = isTablet ? 8 : 4;
+  const DAY_SIZE = (width - (horizontalPadding * 2) - (dayGap * 6)) / 7;
+  
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
@@ -46,20 +52,41 @@ const CalendarScreen: React.FC = () => {
     );
   }, [selectedDate, state.notes]);
 
-  // Takvim günlerini oluştur
+  // Takvim günlerini oluştur - Düzeltilmiş versiyon
   const calendarDays = useMemo(() => {
     const monthStart = startOfMonth(currentMonth);
-    const monthEnd = endOfMonth(monthStart);
-    const startDate = startOfWeek(monthStart, { weekStartsOn: 1 });
-    const endDate = endOfWeek(monthEnd, { weekStartsOn: 1 });
-
-    const days: Date[] = [];
-    let day = startDate;
-    while (day <= endDate) {
-      days.push(day);
-      day = addDays(day, 1);
+    const monthEnd = endOfMonth(currentMonth);
+    
+    // Ayın tüm günlerini al
+    const daysInMonth = eachDayOfInterval({ start: monthStart, end: monthEnd });
+    
+    // Pazartesi = 0, Pazar = 6 olarak ayarla (weekStartsOn: 1)
+    // getDay: Pazar = 0, Pazartesi = 1, ... Cumartesi = 6
+    const firstDayOfMonth = getDay(monthStart);
+    // Pazartesi başlangıcına göre kaç boş hücre gerekiyor
+    const emptyDaysAtStart = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
+    
+    // Önceki aydan dolgu günleri
+    const prevMonthEnd = new Date(monthStart);
+    prevMonthEnd.setDate(0); // Önceki ayın son günü
+    const prevMonthDays: (Date | null)[] = [];
+    for (let i = emptyDaysAtStart - 1; i >= 0; i--) {
+      const day = new Date(prevMonthEnd);
+      day.setDate(prevMonthEnd.getDate() - i);
+      prevMonthDays.push(day);
     }
-    return days;
+    
+    // Sonraki aydan dolgu günleri (toplam 42 hücre için - 6 satır)
+    const totalCells = 42;
+    const remainingCells = totalCells - prevMonthDays.length - daysInMonth.length;
+    const nextMonthDays: Date[] = [];
+    for (let i = 1; i <= remainingCells; i++) {
+      const day = new Date(monthEnd);
+      day.setDate(monthEnd.getDate() + i);
+      nextMonthDays.push(day);
+    }
+    
+    return [...prevMonthDays, ...daysInMonth, ...nextMonthDays];
   }, [currentMonth]);
 
   // Günlere göre not sayısını hesapla
@@ -79,18 +106,25 @@ const CalendarScreen: React.FC = () => {
     setSelectedDate(new Date());
   };
 
-  const renderDay = (day: Date, index: number) => {
+  const renderDay = (day: Date | null, index: number) => {
+    if (!day) {
+      return <View key={index} style={[styles.dayCell, { width: DAY_SIZE, height: DAY_SIZE }]} />;
+    }
+    
     const dateKey = format(day, 'yyyy-MM-dd');
     const noteCount = notesCountByDay[dateKey] || 0;
     const isCurrentMonth = isSameMonth(day, currentMonth);
     const isSelected = selectedDate && isSameDay(day, selectedDate);
     const isToday = isSameDay(day, new Date());
+    const dayOfWeek = getDay(day);
+    const isSunday = dayOfWeek === 0;
 
     return (
       <TouchableOpacity
         key={index}
         style={[
           styles.dayCell,
+          { width: DAY_SIZE, height: DAY_SIZE, borderRadius: DAY_SIZE / 2 },
           isSelected && styles.dayCellSelected,
           isToday && !isSelected && styles.dayCellToday,
         ]}
@@ -100,16 +134,24 @@ const CalendarScreen: React.FC = () => {
         <Text
           style={[
             styles.dayText,
+            isTablet && styles.dayTextTablet,
             !isCurrentMonth && styles.dayTextMuted,
             isSelected && styles.dayTextSelected,
+            isSunday && !isSelected && styles.dayTextSunday,
           ]}
         >
           {format(day, 'd')}
         </Text>
         {noteCount > 0 && (
-          <View style={[styles.noteIndicator, isSelected && styles.noteIndicatorSelected]}>
+          <View style={[
+            styles.noteIndicator, 
+            isSelected && styles.noteIndicatorSelected,
+            noteCount > 1 && styles.noteIndicatorMultiple,
+          ]}>
             {noteCount > 1 && (
-              <Text style={styles.noteCount}>{noteCount > 9 ? '9+' : noteCount}</Text>
+              <Text style={[styles.noteCount, isTablet && styles.noteCountTablet]}>
+                {noteCount > 9 ? '9+' : noteCount}
+              </Text>
             )}
           </View>
         )}
@@ -122,25 +164,33 @@ const CalendarScreen: React.FC = () => {
 
     return (
       <TouchableOpacity
-        style={styles.noteCard}
+        style={[styles.noteCard, isTablet && styles.noteCardTablet]}
         onPress={() => navigation.navigate('NoteDetail', { noteId: item.id })}
         activeOpacity={0.7}
       >
         <View style={styles.noteHeader}>
           <View style={[styles.topicBadge, { backgroundColor: topic?.color + '30' }]}>
-            <Text style={styles.topicIcon}>{topic?.icon}</Text>
-            <Text style={[styles.topicName, { color: topic?.color }]}>{topic?.name}</Text>
+            <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{topic?.icon}</Text>
+            <Text style={[styles.topicName, { color: topic?.color }, isTablet && styles.topicNameTablet]}>{topic?.name}</Text>
           </View>
-          <Text style={styles.noteTime}>{formatTime(new Date(item.createdAt))}</Text>
+          <Text style={[styles.noteTime, isTablet && styles.noteTimeTablet]}>{formatTime(new Date(item.createdAt))}</Text>
         </View>
 
-        <Text style={styles.noteTitle} numberOfLines={2}>
+        <Text style={[styles.noteTitle, isTablet && styles.noteTitleTablet]} numberOfLines={2}>
           {item.title}
         </Text>
 
         <View style={styles.noteFooter}>
-          <Text style={styles.durationText}>🎙️ {formatDuration(item.duration)}</Text>
-          {item.summary && <Text style={styles.summaryBadge}>✨ Özet</Text>}
+          <View style={styles.durationRow}>
+            <Ionicons name="mic" size={isTablet ? 16 : 14} color={Colors.textSecondary} />
+            <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>{formatDuration(item.duration)}</Text>
+          </View>
+          {item.summary && (
+            <View style={styles.summaryBadgeContainer}>
+              <Ionicons name="sparkles" size={isTablet ? 14 : 12} color={Colors.accent} />
+              <Text style={[styles.summaryBadge, isTablet && styles.summaryBadgeTablet]}>Özet</Text>
+            </View>
+          )}
         </View>
       </TouchableOpacity>
     );
@@ -151,50 +201,63 @@ const CalendarScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Ajanda</Text>
-        <TouchableOpacity style={styles.todayButton} onPress={goToToday}>
-          <Text style={styles.todayButtonText}>Bugün</Text>
+      <View style={[styles.header, isTablet && styles.headerTablet]}>
+        <Text style={[styles.title, isTablet && styles.titleTablet]}>Ajanda</Text>
+        <TouchableOpacity style={[styles.todayButton, isTablet && styles.todayButtonTablet]} onPress={goToToday}>
+          <Ionicons name="today-outline" size={isTablet ? 18 : 16} color={Colors.primary} style={{ marginRight: 6 }} />
+          <Text style={[styles.todayButtonText, isTablet && styles.todayButtonTextTablet]}>Bugün</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Month navigation */}
-      <View style={styles.monthNav}>
-        <TouchableOpacity onPress={goToPreviousMonth} style={styles.navButton}>
-          <Text style={styles.navButtonText}>‹</Text>
-        </TouchableOpacity>
-        <Text style={styles.monthText}>
-          {format(currentMonth, 'MMMM yyyy', { locale: tr })}
-        </Text>
-        <TouchableOpacity onPress={goToNextMonth} style={styles.navButton}>
-          <Text style={styles.navButtonText}>›</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Calendar Card */}
+      <View style={[styles.calendarCard, isTablet && styles.calendarCardTablet]}>
+        {/* Month navigation */}
+        <View style={[styles.monthNav, isTablet && styles.monthNavTablet]}>
+          <TouchableOpacity onPress={goToPreviousMonth} style={[styles.navButton, isTablet && styles.navButtonTablet]}>
+            <Ionicons name="chevron-back" size={isTablet ? 24 : 20} color={Colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={[styles.monthText, isTablet && styles.monthTextTablet]}>
+            {format(currentMonth, 'MMMM yyyy', { locale: tr })}
+          </Text>
+          <TouchableOpacity onPress={goToNextMonth} style={[styles.navButton, isTablet && styles.navButtonTablet]}>
+            <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        </View>
 
-      {/* Week days header */}
-      <View style={styles.weekHeader}>
-        {weekDays.map((day, index) => (
-          <View key={index} style={styles.weekDayCell}>
-            <Text style={styles.weekDayText}>{day}</Text>
-          </View>
-        ))}
-      </View>
+        {/* Week days header */}
+        <View style={[styles.weekHeader, { paddingHorizontal: horizontalPadding }]}>
+          {weekDays.map((day, index) => (
+            <View key={index} style={[styles.weekDayCell, { width: DAY_SIZE }]}>
+              <Text style={[
+                styles.weekDayText, 
+                isTablet && styles.weekDayTextTablet,
+                index === 6 && styles.weekDaySunday
+              ]}>{day}</Text>
+            </View>
+          ))}
+        </View>
 
-      {/* Calendar grid */}
-      <View style={styles.calendarGrid}>
-        {calendarDays.map((day, index) => renderDay(day, index))}
+        {/* Calendar grid */}
+        <View style={[styles.calendarGrid, { paddingHorizontal: horizontalPadding, gap: dayGap }]}>
+          {calendarDays.map((day, index) => renderDay(day, index))}
+        </View>
       </View>
 
       {/* Selected day notes */}
       {selectedDate && (
-        <View style={styles.notesSection}>
-          <Text style={styles.notesHeader}>
-            {format(selectedDate, 'd MMMM yyyy, EEEE', { locale: tr })}
-          </Text>
+        <View style={[styles.notesSection, isTablet && styles.notesSectionTablet]}>
+          <View style={styles.notesHeaderRow}>
+            <Ionicons name="calendar" size={isTablet ? 22 : 18} color={Colors.primary} style={{ marginRight: 8 }} />
+            <Text style={[styles.notesHeader, isTablet && styles.notesHeaderTablet]}>
+              {format(selectedDate, 'd MMMM yyyy, EEEE', { locale: tr })}
+            </Text>
+          </View>
           {selectedDayNotes.length === 0 ? (
             <View style={styles.emptyNotes}>
-              <Text style={styles.emptyNotesIcon}>📭</Text>
-              <Text style={styles.emptyNotesText}>Bu gün için not yok</Text>
+              <View style={styles.emptyNotesIconContainer}>
+                <Ionicons name="mail-open-outline" size={isTablet ? 56 : 48} color={Colors.textMuted} />
+              </View>
+              <Text style={[styles.emptyNotesText, isTablet && styles.emptyNotesTextTablet]}>Bu gün için not yok</Text>
             </View>
           ) : (
             <FlatList
@@ -224,40 +287,79 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 16,
   },
+  headerTablet: {
+    paddingHorizontal: 40,
+    paddingTop: 70,
+    paddingBottom: 20,
+  },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
     color: Colors.textPrimary,
   },
+  titleTablet: {
+    fontSize: 36,
+  },
   todayButton: {
-    backgroundColor: Colors.primary + '30',
-    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primary + '20',
+    paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.primary + '40',
+  },
+  todayButtonTablet: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 24,
   },
   todayButtonText: {
     fontSize: 14,
     color: Colors.primary,
-    fontWeight: '500',
+    fontWeight: '600',
+  },
+  todayButtonTextTablet: {
+    fontSize: 16,
+  },
+  calendarCard: {
+    backgroundColor: Colors.backgroundSecondary,
+    marginHorizontal: 20,
+    borderRadius: 20,
+    paddingVertical: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 16,
+  },
+  calendarCardTablet: {
+    marginHorizontal: 40,
+    borderRadius: 24,
+    paddingVertical: 20,
   },
   monthNav: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     marginBottom: 16,
+  },
+  monthNavTablet: {
+    paddingHorizontal: 24,
+    marginBottom: 20,
   },
   navButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.backgroundSecondary,
+    backgroundColor: Colors.backgroundTertiary,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  navButtonText: {
-    fontSize: 24,
-    color: Colors.textPrimary,
+  navButtonTablet: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
   },
   monthText: {
     fontSize: 18,
@@ -265,35 +367,37 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     textTransform: 'capitalize',
   },
+  monthTextTablet: {
+    fontSize: 22,
+  },
   weekHeader: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
+    justifyContent: 'space-around',
     marginBottom: 8,
   },
   weekDayCell: {
-    width: DAY_SIZE,
     alignItems: 'center',
-    marginHorizontal: 4,
   },
   weekDayText: {
     fontSize: 12,
     color: Colors.textSecondary,
-    fontWeight: '500',
+    fontWeight: '600',
+  },
+  weekDayTextTablet: {
+    fontSize: 14,
+  },
+  weekDaySunday: {
+    color: Colors.error,
   },
   calendarGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: 20,
-    marginBottom: 16,
+    justifyContent: 'flex-start',
   },
   dayCell: {
-    width: DAY_SIZE,
-    height: DAY_SIZE,
     justifyContent: 'center',
     alignItems: 'center',
-    marginHorizontal: 4,
     marginVertical: 2,
-    borderRadius: DAY_SIZE / 2,
   },
   dayCellSelected: {
     backgroundColor: Colors.primary,
@@ -301,18 +405,26 @@ const styles = StyleSheet.create({
   dayCellToday: {
     borderWidth: 2,
     borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '15',
   },
   dayText: {
     fontSize: 14,
     color: Colors.textPrimary,
     fontWeight: '500',
   },
+  dayTextTablet: {
+    fontSize: 16,
+  },
   dayTextMuted: {
     color: Colors.textMuted,
+    opacity: 0.5,
   },
   dayTextSelected: {
     color: Colors.textPrimary,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  dayTextSunday: {
+    color: Colors.error,
   },
   noteIndicator: {
     position: 'absolute',
@@ -325,10 +437,20 @@ const styles = StyleSheet.create({
   noteIndicatorSelected: {
     backgroundColor: Colors.textPrimary,
   },
+  noteIndicatorMultiple: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   noteCount: {
-    fontSize: 8,
+    fontSize: 9,
     color: Colors.textPrimary,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  noteCountTablet: {
+    fontSize: 10,
   },
   notesSection: {
     flex: 1,
@@ -338,23 +460,41 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingHorizontal: 20,
   },
+  notesSectionTablet: {
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingTop: 28,
+    paddingHorizontal: 40,
+  },
+  notesHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   notesHeader: {
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
-    marginBottom: 16,
     textTransform: 'capitalize',
+  },
+  notesHeaderTablet: {
+    fontSize: 20,
   },
   notesList: {
     paddingBottom: 100,
   },
   noteCard: {
     backgroundColor: Colors.backgroundTertiary,
-    borderRadius: 12,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  noteCardTablet: {
+    padding: 20,
+    borderRadius: 20,
+    marginBottom: 16,
   },
   noteHeader: {
     flexDirection: 'row',
@@ -366,44 +506,76 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderRadius: 12,
   },
   topicIcon: {
     fontSize: 12,
     marginRight: 4,
   },
+  topicIconTablet: {
+    fontSize: 14,
+    marginRight: 6,
+  },
   topicName: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
   },
+  topicNameTablet: {
+    fontSize: 14,
+  },
   noteTime: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.textMuted,
+  },
+  noteTimeTablet: {
+    fontSize: 14,
   },
   noteTitle: {
     fontSize: 15,
     fontWeight: '600',
     color: Colors.textPrimary,
-    marginBottom: 10,
-    lineHeight: 20,
+    marginBottom: 12,
+    lineHeight: 22,
+  },
+  noteTitleTablet: {
+    fontSize: 18,
+    lineHeight: 26,
   },
   noteFooter: {
     flexDirection: 'row',
     alignItems: 'center',
   },
+  durationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 12,
+  },
   durationText: {
     fontSize: 12,
     color: Colors.textSecondary,
-    marginRight: 12,
+    marginLeft: 6,
+  },
+  durationTextTablet: {
+    fontSize: 14,
+    marginLeft: 8,
+  },
+  summaryBadgeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.accent + '20',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
   summaryBadge: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.accent,
-    backgroundColor: Colors.accent + '20',
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 8,
+    marginLeft: 4,
+  },
+  summaryBadgeTablet: {
+    fontSize: 14,
+    marginLeft: 6,
   },
   emptyNotes: {
     flex: 1,
@@ -411,13 +583,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 60,
   },
-  emptyNotesIcon: {
-    fontSize: 48,
-    marginBottom: 12,
+  emptyNotesIconContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: Colors.backgroundTertiary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
   },
   emptyNotesText: {
     fontSize: 14,
     color: Colors.textSecondary,
+  },
+  emptyNotesTextTablet: {
+    fontSize: 18,
   },
 });
 

@@ -6,9 +6,11 @@ import {
   TouchableOpacity,
   ScrollView,
   Animated,
+  useWindowDimensions,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { RootStackParamList } from '../navigation/types';
@@ -20,6 +22,8 @@ const QuizScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { quizId } = route.params;
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const { state } = useApp();
   const quiz = state.quizzes.find((q) => q.id === quizId);
@@ -125,41 +129,49 @@ const QuizScreen: React.FC = () => {
   // Result screen
   if (showResult) {
     const scorePercentage = (correctAnswers / totalQuestions) * 100;
-    let resultEmoji = '🎉';
+    let resultIcon: keyof typeof Ionicons.glyphMap = 'trophy';
+    let resultColor = Colors.success;
     let resultMessage = 'Harika!';
 
     if (scorePercentage < 50) {
-      resultEmoji = '📚';
+      resultIcon = 'book';
+      resultColor = Colors.warning;
       resultMessage = 'Daha fazla çalışmalısın!';
     } else if (scorePercentage < 70) {
-      resultEmoji = '👍';
+      resultIcon = 'thumbs-up';
+      resultColor = Colors.info;
       resultMessage = 'İyi iş!';
     } else if (scorePercentage < 90) {
-      resultEmoji = '🌟';
+      resultIcon = 'star';
+      resultColor = Colors.accent;
       resultMessage = 'Çok iyi!';
     }
 
     return (
       <View style={styles.container}>
-        <View style={styles.resultContainer}>
-          <Text style={styles.resultEmoji}>{resultEmoji}</Text>
-          <Text style={styles.resultMessage}>{resultMessage}</Text>
-          <Text style={styles.resultScore}>
+        <View style={[styles.resultContainer, isTablet && styles.resultContainerTablet]}>
+          <View style={[styles.resultIconContainer, { backgroundColor: resultColor + '20' }]}>
+            <Ionicons name={resultIcon} size={isTablet ? 72 : 56} color={resultColor} />
+          </View>
+          <Text style={[styles.resultMessage, isTablet && styles.resultMessageTablet]}>{resultMessage}</Text>
+          <Text style={[styles.resultScore, isTablet && styles.resultScoreTablet]}>
             {correctAnswers} / {totalQuestions}
           </Text>
-          <Text style={styles.resultPercentage}>
+          <Text style={[styles.resultPercentage, isTablet && styles.resultPercentageTablet]}>
             %{Math.round(scorePercentage)} doğru
           </Text>
 
-          <View style={styles.resultActions}>
-            <TouchableOpacity style={styles.restartButton} onPress={handleRestart}>
-              <Text style={styles.restartButtonText}>Tekrar Dene</Text>
+          <View style={[styles.resultActions, isTablet && styles.resultActionsTablet]}>
+            <TouchableOpacity style={[styles.restartButton, isTablet && styles.restartButtonTablet]} onPress={handleRestart}>
+              <Ionicons name="refresh" size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
+              <Text style={[styles.restartButtonText, isTablet && styles.restartButtonTextTablet]}>Tekrar Dene</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.closeButton}
+              style={[styles.closeButton, isTablet && styles.closeButtonTablet]}
               onPress={() => navigation.goBack()}
             >
-              <Text style={styles.closeButtonText}>Kapat</Text>
+              <Ionicons name="close" size={isTablet ? 22 : 18} color={Colors.textSecondary} style={{ marginRight: 8 }} />
+              <Text style={[styles.closeButtonText, isTablet && styles.closeButtonTextTablet]}>Kapat</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -170,40 +182,40 @@ const QuizScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backButton}>✕</Text>
+      <View style={[styles.header, isTablet && styles.headerTablet]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerCloseButton}>
+          <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>
+        <Text style={[styles.headerTitle, isTablet && styles.headerTitleTablet]}>
           {currentQuestionIndex + 1} / {totalQuestions}
         </Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: isTablet ? 48 : 40 }} />
       </View>
 
       {/* Progress bar */}
-      <View style={styles.progressContainer}>
+      <View style={[styles.progressContainer, isTablet && styles.progressContainerTablet]}>
         <View style={[styles.progressBar, { width: `${progress}%` }]} />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={[styles.content, isTablet && styles.contentTablet]} showsVerticalScrollIndicator={false}>
         {/* Question */}
-        <Text style={styles.question}>{currentQuestion.question}</Text>
+        <Text style={[styles.question, isTablet && styles.questionTablet]}>{currentQuestion.question}</Text>
 
         {/* Options */}
-        <View style={styles.optionsContainer}>
+        <View style={[styles.optionsContainer, isTablet && styles.optionsContainerTablet]}>
           {currentQuestion.options.map((option, index) => (
             <TouchableOpacity
               key={index}
-              style={[styles.option, getOptionStyle(index)]}
+              style={[styles.option, isTablet && styles.optionTablet, getOptionStyle(index)]}
               onPress={() => handleSelectAnswer(index)}
               activeOpacity={isAnswered ? 1 : 0.7}
             >
-              <View style={styles.optionLetter}>
-                <Text style={[styles.optionLetterText, getOptionTextStyle(index)]}>
+              <View style={[styles.optionLetter, isTablet && styles.optionLetterTablet]}>
+                <Text style={[styles.optionLetterText, isTablet && styles.optionLetterTextTablet, getOptionTextStyle(index)]}>
                   {String.fromCharCode(65 + index)}
                 </Text>
               </View>
-              <Text style={[styles.optionText, getOptionTextStyle(index)]}>
+              <Text style={[styles.optionText, isTablet && styles.optionTextTablet, getOptionTextStyle(index)]}>
                 {option}
               </Text>
             </TouchableOpacity>
@@ -212,31 +224,36 @@ const QuizScreen: React.FC = () => {
 
         {/* Explanation (after answering) */}
         {isAnswered && currentQuestion.explanation && (
-          <View style={styles.explanationContainer}>
-            <Text style={styles.explanationTitle}>💡 Açıklama</Text>
-            <Text style={styles.explanationText}>{currentQuestion.explanation}</Text>
+          <View style={[styles.explanationContainer, isTablet && styles.explanationContainerTablet]}>
+            <View style={styles.explanationTitleRow}>
+              <Ionicons name="bulb" size={isTablet ? 20 : 16} color={Colors.accent} />
+              <Text style={[styles.explanationTitle, isTablet && styles.explanationTitleTablet]}>Açıklama</Text>
+            </View>
+            <Text style={[styles.explanationText, isTablet && styles.explanationTextTablet]}>{currentQuestion.explanation}</Text>
           </View>
         )}
       </ScrollView>
 
       {/* Navigation buttons */}
-      <View style={styles.navigationContainer}>
+      <View style={[styles.navigationContainer, isTablet && styles.navigationContainerTablet]}>
         <TouchableOpacity
-          style={[styles.navButton, currentQuestionIndex === 0 && styles.navButtonDisabled]}
+          style={[styles.navButton, isTablet && styles.navButtonTablet, currentQuestionIndex === 0 && styles.navButtonDisabled]}
           onPress={handlePrevious}
           disabled={currentQuestionIndex === 0}
         >
-          <Text style={styles.navButtonText}>← Önceki</Text>
+          <Ionicons name="arrow-back" size={isTablet ? 20 : 16} color={Colors.textSecondary} style={{ marginRight: 6 }} />
+          <Text style={[styles.navButtonText, isTablet && styles.navButtonTextTablet]}>Önceki</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.nextButton, !isAnswered && styles.nextButtonDisabled]}
+          style={[styles.nextButton, isTablet && styles.nextButtonTablet, !isAnswered && styles.nextButtonDisabled]}
           onPress={handleNext}
           disabled={!isAnswered}
         >
-          <Text style={styles.nextButtonText}>
-            {currentQuestionIndex === totalQuestions - 1 ? 'Bitir' : 'Sonraki →'}
+          <Text style={[styles.nextButtonText, isTablet && styles.nextButtonTextTablet]}>
+            {currentQuestionIndex === totalQuestions - 1 ? 'Bitir' : 'Sonraki'}
           </Text>
+          <Ionicons name={currentQuestionIndex === totalQuestions - 1 ? 'checkmark' : 'arrow-forward'} size={isTablet ? 20 : 16} color={Colors.textPrimary} style={{ marginLeft: 6 }} />
         </TouchableOpacity>
       </View>
     </View>
@@ -256,14 +273,21 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 16,
   },
-  backButton: {
-    fontSize: 24,
-    color: Colors.textSecondary,
+  headerTablet: {
+    paddingHorizontal: 40,
+    paddingTop: 70,
+    paddingBottom: 20,
+  },
+  headerCloseButton: {
+    padding: 4,
   },
   headerTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
+  },
+  headerTitleTablet: {
+    fontSize: 20,
   },
   progressContainer: {
     height: 4,
@@ -271,6 +295,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     borderRadius: 2,
     marginBottom: 20,
+  },
+  progressContainerTablet: {
+    height: 6,
+    marginHorizontal: 40,
+    borderRadius: 3,
+    marginBottom: 28,
   },
   progressBar: {
     height: '100%',
@@ -281,6 +311,12 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
   },
+  contentTablet: {
+    paddingHorizontal: 60,
+    maxWidth: 900,
+    alignSelf: 'center',
+    width: '100%',
+  },
   question: {
     fontSize: 20,
     fontWeight: '600',
@@ -288,8 +324,16 @@ const styles = StyleSheet.create({
     lineHeight: 30,
     marginBottom: 32,
   },
+  questionTablet: {
+    fontSize: 26,
+    lineHeight: 38,
+    marginBottom: 40,
+  },
   optionsContainer: {
     gap: 12,
+  },
+  optionsContainerTablet: {
+    gap: 16,
   },
   option: {
     flexDirection: 'row',
@@ -299,6 +343,10 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 2,
     borderColor: Colors.border,
+  },
+  optionTablet: {
+    padding: 20,
+    borderRadius: 20,
   },
   optionSelected: {
     borderColor: Colors.primary,
@@ -321,10 +369,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 14,
   },
+  optionLetterTablet: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginRight: 18,
+  },
   optionLetterText: {
     fontSize: 14,
     fontWeight: '600',
     color: Colors.textSecondary,
+  },
+  optionLetterTextTablet: {
+    fontSize: 16,
   },
   optionTextSelected: {
     color: Colors.primary,
@@ -341,6 +398,10 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     lineHeight: 22,
   },
+  optionTextTablet: {
+    fontSize: 18,
+    lineHeight: 28,
+  },
   explanationContainer: {
     marginTop: 24,
     backgroundColor: Colors.backgroundSecondary,
@@ -350,16 +411,35 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     marginBottom: 24,
   },
+  explanationContainerTablet: {
+    marginTop: 32,
+    padding: 24,
+    borderRadius: 20,
+    marginBottom: 32,
+  },
+  explanationTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
   explanationTitle: {
     fontSize: 14,
     fontWeight: '600',
     color: Colors.accent,
-    marginBottom: 8,
+    marginLeft: 8,
+  },
+  explanationTitleTablet: {
+    fontSize: 16,
+    marginLeft: 10,
   },
   explanationText: {
     fontSize: 14,
     color: Colors.textSecondary,
     lineHeight: 22,
+  },
+  explanationTextTablet: {
+    fontSize: 16,
+    lineHeight: 26,
   },
   navigationContainer: {
     flexDirection: 'row',
@@ -369,14 +449,28 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },
+  navigationContainerTablet: {
+    paddingHorizontal: 60,
+    paddingVertical: 28,
+    gap: 16,
+    maxWidth: 900,
+    alignSelf: 'center',
+    width: '100%',
+  },
   navButton: {
     flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
     paddingVertical: 16,
     borderRadius: 12,
     backgroundColor: Colors.backgroundSecondary,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  navButtonTablet: {
+    paddingVertical: 18,
+    borderRadius: 14,
   },
   navButtonDisabled: {
     opacity: 0.5,
@@ -385,12 +479,21 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: Colors.textSecondary,
   },
+  navButtonTextTablet: {
+    fontSize: 17,
+  },
   nextButton: {
     flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
     paddingVertical: 16,
     borderRadius: 12,
     backgroundColor: Colors.primary,
     alignItems: 'center',
+  },
+  nextButtonTablet: {
+    paddingVertical: 18,
+    borderRadius: 14,
   },
   nextButtonDisabled: {
     opacity: 0.5,
@@ -400,21 +503,36 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.textPrimary,
   },
+  nextButtonTextTablet: {
+    fontSize: 17,
+  },
   resultContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 40,
   },
-  resultEmoji: {
-    fontSize: 80,
-    marginBottom: 24,
+  resultContainerTablet: {
+    paddingHorizontal: 80,
+  },
+  resultIconContainer: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 28,
   },
   resultMessage: {
     fontSize: 28,
     fontWeight: 'bold',
     color: Colors.textPrimary,
     marginBottom: 16,
+    textAlign: 'center',
+  },
+  resultMessageTablet: {
+    fontSize: 36,
+    marginBottom: 20,
   },
   resultScore: {
     fontSize: 48,
@@ -422,27 +540,50 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     marginBottom: 8,
   },
+  resultScoreTablet: {
+    fontSize: 64,
+    marginBottom: 12,
+  },
   resultPercentage: {
     fontSize: 18,
     color: Colors.textSecondary,
     marginBottom: 40,
   },
+  resultPercentageTablet: {
+    fontSize: 22,
+    marginBottom: 50,
+  },
   resultActions: {
     width: '100%',
     gap: 12,
   },
+  resultActionsTablet: {
+    maxWidth: 400,
+    gap: 16,
+  },
   restartButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
     backgroundColor: Colors.primary,
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
+  },
+  restartButtonTablet: {
+    paddingVertical: 18,
+    borderRadius: 14,
   },
   restartButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
   },
+  restartButtonTextTablet: {
+    fontSize: 18,
+  },
   closeButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
     backgroundColor: Colors.backgroundSecondary,
     paddingVertical: 16,
     borderRadius: 12,
@@ -450,9 +591,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  closeButtonTablet: {
+    paddingVertical: 18,
+    borderRadius: 14,
+  },
   closeButtonText: {
     fontSize: 16,
     color: Colors.textSecondary,
+  },
+  closeButtonTextTablet: {
+    fontSize: 18,
   },
   errorText: {
     color: Colors.error,

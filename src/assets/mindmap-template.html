@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Beyin Haritası</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f0f23;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      touch-action: none;
+    }
+    
+    #container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+    
+    #canvas {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    
+    #canvas:active {
+      cursor: grabbing;
+    }
+    
+    .node {
+      position: absolute;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      user-select: none;
+      max-width: 180px;
+      word-wrap: break-word;
+      z-index: 10;
+    }
+    
+    .node:hover {
+      transform: scale(1.05);
+      z-index: 20;
+    }
+    
+    .node.selected {
+      box-shadow: 0 0 0 3px #6366f1, 0 8px 24px rgba(99, 102, 241, 0.4);
+    }
+    
+    .node.dragging {
+      cursor: grabbing;
+      opacity: 0.9;
+      z-index: 100;
+    }
+    
+    .node-root {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 16px 28px;
+      border-radius: 16px;
+      max-width: 220px;
+      box-shadow: 0 8px 32px rgba(99, 102, 241, 0.4);
+    }
+    
+    .node-main {
+      background: linear-gradient(135deg, #1a1a2e, #252542);
+      color: #fff;
+      border: 2px solid #6366f1;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    
+    .node-sub {
+      background: #252542;
+      color: #a0a0b2;
+      border: 1px solid #3a3a52;
+      font-size: 13px;
+    }
+    
+    .node-detail {
+      background: #1a1a2e;
+      color: #6b6b80;
+      border: 1px dashed #3a3a52;
+      font-size: 12px;
+      padding: 8px 14px;
+    }
+    
+    .node-note-indicator {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 16px;
+      height: 16px;
+      background: #f472b6;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+    }
+    
+    #edges-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+    
+    .edge {
+      stroke: #3a3a52;
+      stroke-width: 2;
+      fill: none;
+    }
+    
+    .edge-main {
+      stroke: #6366f1;
+      stroke-width: 3;
+    }
+    
+    .edge-sub {
+      stroke: #4a4a62;
+      stroke-width: 2;
+    }
+    
+    .edge-detail {
+      stroke: #3a3a52;
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+    }
+    
+    #zoom-controls {
+      position: fixed;
+      bottom: 100px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1000;
+    }
+    
+    .zoom-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 22px;
+      background: #252542;
+      border: 1px solid #3a3a52;
+      color: #fff;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    
+    .zoom-btn:hover {
+      background: #3a3a52;
+    }
+    
+    #zoom-level {
+      text-align: center;
+      color: #6b6b80;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <svg id="edges-svg"></svg>
+    <div id="canvas"></div>
+    <div id="zoom-controls">
+      <button class="zoom-btn" id="zoom-in">+</button>
+      <div id="zoom-level">100%</div>
+      <button class="zoom-btn" id="zoom-out">−</button>
+      <button class="zoom-btn" id="zoom-reset">⟲</button>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let nodes = [];
+    let edges = [];
+    let selectedNodeId = null;
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let isPanning = false;
+    let dragNodeId = null;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let nodeStartX = 0;
+    let nodeStartY = 0;
+    
+    const canvas = document.getElementById('canvas');
+    const edgesSvg = document.getElementById('edges-svg');
+    const zoomLevelEl = document.getElementById('zoom-level');
+    
+    // React Native ile iletişim
+    function sendToReactNative(type, data) {
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type, data }));
+      }
+    }
+    
+    // React Native'den mesaj al
+    window.handleMessage = function(message) {
+      try {
+        const { type, data } = JSON.parse(message);
+        
+        switch (type) {
+          case 'INIT_MINDMAP':
+            initMindMap(data.nodes, data.edges);
+            break;
+          case 'UPDATE_NODE':
+            updateNode(data.nodeId, data.updates);
+            break;
+          case 'ADD_NODE':
+            addNode(data.node, data.edge);
+            break;
+          case 'DELETE_NODE':
+            deleteNode(data.nodeId);
+            break;
+        }
+      } catch (e) {
+        console.error('Message parse error:', e);
+      }
+    };
+    
+    // Mind map başlat
+    function initMindMap(nodeData, edgeData) {
+      nodes = nodeData || [];
+      edges = edgeData || [];
+      
+      // Merkeze hizala
+      if (nodes.length > 0) {
+        const rootNode = nodes.find(n => n.type === 'root');
+        if (rootNode) {
+          panX = (window.innerWidth / 2) - rootNode.position.x;
+          panY = (window.innerHeight / 2) - rootNode.position.y;
+        }
+      }
+      
+      render();
+    }
+    
+    // Node güncelle
+    function updateNode(nodeId, updates) {
+      const nodeIndex = nodes.findIndex(n => n.id === nodeId);
+      if (nodeIndex !== -1) {
+        nodes[nodeIndex] = { ...nodes[nodeIndex], ...updates };
+        render();
+      }
+    }
+    
+    // Node ekle
+    function addNode(node, edge) {
+      nodes.push(node);
+      if (edge) {
+        edges.push(edge);
+      }
+      render();
+    }
+    
+    // Node sil
+    function deleteNode(nodeId) {
+      nodes = nodes.filter(n => n.id !== nodeId);
+      edges = edges.filter(e => e.source !== nodeId && e.target !== nodeId);
+      render();
+    }
+    
+    // Render
+    function render() {
+      renderNodes();
+      renderEdges();
+      updateTransform();
+    }
+    
+    // Node'ları render et
+    function renderNodes() {
+      canvas.innerHTML = '';
+      
+      nodes.forEach(node => {
+        const el = document.createElement('div');
+        el.className = `node node-${node.type}${node.id === selectedNodeId ? ' selected' : ''}`;
+        el.dataset.nodeId = node.id;
+        el.textContent = node.label;
+        
+        if (node.color) {
+          el.style.borderColor = node.color;
+          if (node.type === 'root') {
+            el.style.background = `linear-gradient(135deg, ${node.color}, ${adjustColor(node.color, 20)})`;
+          }
+        }
+        
+        if (node.notes) {
+          const indicator = document.createElement('div');
+          indicator.className = 'node-note-indicator';
+          indicator.textContent = '✎';
+          el.appendChild(indicator);
+        }
+        
+        el.style.left = `${node.position.x}px`;
+        el.style.top = `${node.position.y}px`;
+        el.style.transform = 'translate(-50%, -50%)';
+        
+        // Event listeners
+        el.addEventListener('mousedown', (e) => startNodeDrag(e, node.id));
+        el.addEventListener('touchstart', (e) => startNodeDrag(e, node.id), { passive: false });
+        el.addEventListener('click', (e) => {
+          if (!isDragging) {
+            selectNode(node.id);
+          }
+        });
+        
+        canvas.appendChild(el);
+      });
+    }
+    
+    // Edge'leri render et
+    function renderEdges() {
+      edgesSvg.innerHTML = '';
+      
+      edges.forEach(edge => {
+        const sourceNode = nodes.find(n => n.id === edge.source);
+        const targetNode = nodes.find(n => n.id === edge.target);
+        
+        if (sourceNode && targetNode) {
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          
+          const x1 = sourceNode.position.x;
+          const y1 = sourceNode.position.y;
+          const x2 = targetNode.position.x;
+          const y2 = targetNode.position.y;
+          
+          // Bezier curve
+          const midX = (x1 + x2) / 2;
+          const midY = (y1 + y2) / 2;
+          const controlX = midX;
+          const controlY = y1;
+          
+          path.setAttribute('d', `M ${x1} ${y1} Q ${controlX} ${controlY} ${x2} ${y2}`);
+          
+          const edgeType = targetNode.type === 'main' ? 'main' : 
+                           targetNode.type === 'sub' ? 'sub' : 'detail';
+          path.setAttribute('class', `edge edge-${edgeType}`);
+          
+          edgesSvg.appendChild(path);
+        }
+      });
+    }
+    
+    // Transform güncelle
+    function updateTransform() {
+      canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+      edgesSvg.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+      zoomLevelEl.textContent = `${Math.round(scale * 100)}%`;
+    }
+    
+    // Node seç
+    function selectNode(nodeId) {
+      selectedNodeId = nodeId;
+      render();
+      
+      const node = nodes.find(n => n.id === nodeId);
+      if (node) {
+        sendToReactNative('NODE_CLICKED', { node });
+      }
+    }
+    
+    // Node sürükleme başlat
+    function startNodeDrag(e, nodeId) {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      
+      dragNodeId = nodeId;
+      isDragging = false;
+      dragStartX = clientX;
+      dragStartY = clientY;
+      
+      const node = nodes.find(n => n.id === nodeId);
+      if (node) {
+        nodeStartX = node.position.x;
+        nodeStartY = node.position.y;
+      }
+      
+      document.addEventListener('mousemove', onNodeDrag);
+      document.addEventListener('mouseup', endNodeDrag);
+      document.addEventListener('touchmove', onNodeDrag, { passive: false });
+      document.addEventListener('touchend', endNodeDrag);
+    }
+    
+    function onNodeDrag(e) {
+      if (!dragNodeId) return;
+      e.preventDefault();
+      
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      
+      const dx = (clientX - dragStartX) / scale;
+      const dy = (clientY - dragStartY) / scale;
+      
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+        isDragging = true;
+      }
+      
+      if (isDragging) {
+        const nodeIndex = nodes.findIndex(n => n.id === dragNodeId);
+        if (nodeIndex !== -1) {
+          nodes[nodeIndex].position = {
+            x: nodeStartX + dx,
+            y: nodeStartY + dy
+          };
+          render();
+          
+          const el = document.querySelector(`[data-node-id="${dragNodeId}"]`);
+          if (el) el.classList.add('dragging');
+        }
+      }
+    }
+    
+    function endNodeDrag(e) {
+      if (isDragging && dragNodeId) {
+        const node = nodes.find(n => n.id === dragNodeId);
+        if (node) {
+          sendToReactNative('NODE_MOVED', { 
+            nodeId: dragNodeId, 
+            position: node.position 
+          });
+        }
+        
+        const el = document.querySelector(`[data-node-id="${dragNodeId}"]`);
+        if (el) el.classList.remove('dragging');
+      }
+      
+      dragNodeId = null;
+      setTimeout(() => { isDragging = false; }, 10);
+      
+      document.removeEventListener('mousemove', onNodeDrag);
+      document.removeEventListener('mouseup', endNodeDrag);
+      document.removeEventListener('touchmove', onNodeDrag);
+      document.removeEventListener('touchend', endNodeDrag);
+    }
+    
+    // Pan işlemleri
+    canvas.addEventListener('mousedown', startPan);
+    canvas.addEventListener('touchstart', startPan, { passive: false });
+    
+    function startPan(e) {
+      if (e.target !== canvas && !e.target.closest('#canvas')) return;
+      if (dragNodeId) return;
+      
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      
+      isPanning = true;
+      dragStartX = clientX - panX;
+      dragStartY = clientY - panY;
+      
+      document.addEventListener('mousemove', onPan);
+      document.addEventListener('mouseup', endPan);
+      document.addEventListener('touchmove', onPan, { passive: false });
+      document.addEventListener('touchend', endPan);
+    }
+    
+    function onPan(e) {
+      if (!isPanning || dragNodeId) return;
+      e.preventDefault();
+      
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      
+      panX = clientX - dragStartX;
+      panY = clientY - dragStartY;
+      updateTransform();
+    }
+    
+    function endPan() {
+      isPanning = false;
+      
+      document.removeEventListener('mousemove', onPan);
+      document.removeEventListener('mouseup', endPan);
+      document.removeEventListener('touchmove', onPan);
+      document.removeEventListener('touchend', endPan);
+    }
+    
+    // Zoom kontrolleri
+    document.getElementById('zoom-in').addEventListener('click', () => {
+      scale = Math.min(scale + 0.2, 3);
+      updateTransform();
+    });
+    
+    document.getElementById('zoom-out').addEventListener('click', () => {
+      scale = Math.max(scale - 0.2, 0.3);
+      updateTransform();
+    });
+    
+    document.getElementById('zoom-reset').addEventListener('click', () => {
+      scale = 1;
+      if (nodes.length > 0) {
+        const rootNode = nodes.find(n => n.type === 'root');
+        if (rootNode) {
+          panX = (window.innerWidth / 2) - rootNode.position.x;
+          panY = (window.innerHeight / 2) - rootNode.position.y;
+        }
+      }
+      updateTransform();
+    });
+    
+    // Pinch zoom (touch)
+    let lastPinchDistance = 0;
+    
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        lastPinchDistance = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+    
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const distance = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        
+        const delta = distance - lastPinchDistance;
+        scale = Math.max(0.3, Math.min(3, scale + delta * 0.005));
+        lastPinchDistance = distance;
+        updateTransform();
+      }
+    }, { passive: false });
+    
+    // Yardımcı fonksiyon
+    function adjustColor(color, percent) {
+      const num = parseInt(color.replace('#', ''), 16);
+      const amt = Math.round(2.55 * percent);
+      const R = (num >> 16) + amt;
+      const G = (num >> 8 & 0x00FF) + amt;
+      const B = (num & 0x0000FF) + amt;
+      return '#' + (0x1000000 + 
+        (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 + 
+        (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 + 
+        (B < 255 ? B < 1 ? 0 : B : 255)
+      ).toString(16).slice(1);
+    }
+    
+    // Kaydet isteği
+    window.requestSave = function() {
+      sendToReactNative('REQUEST_SAVE', { nodes, edges });
+    };
+    
+    // Başlangıç mesajı
+    sendToReactNative('READY', {});
+  </script>
+</body>
+</html>

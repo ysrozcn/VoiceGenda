@@ -9,12 +9,14 @@ import {
   Animated,
   Modal,
   ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 // uuid yerine basit ID üretici - React Native uyumluluğu için
 const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
@@ -30,6 +32,8 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const RecordScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const { state, addNote } = useApp();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
   
   const [recordingStatus, setRecordingStatus] = useState<RecordingStatus>('idle');
   const [duration, setDuration] = useState(0);
@@ -39,7 +43,7 @@ const RecordScreen: React.FC = () => {
   const [audioUri, setAudioUri] = useState<string | null>(null);
   
   const recordingRef = useRef<Audio.Recording | null>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -229,25 +233,26 @@ const RecordScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backButton}>✕</Text>
+      <View style={[styles.header, isTablet && styles.headerTablet]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeButton}>
+          <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>
+        <Text style={[styles.headerTitle, isTablet && styles.headerTitleTablet]}>
           {recordingStatus === 'idle' ? 'Yeni Kayıt' : 'Kayıt'}
         </Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: isTablet ? 48 : 40 }} />
       </View>
 
       {/* Main content */}
-      <View style={styles.content}>
+      <View style={[styles.content, isTablet && styles.contentTablet]}>
         {/* Duration display */}
         <View style={styles.durationContainer}>
-          <Text style={styles.durationText}>{formatDuration(duration)}</Text>
+          <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>{formatDuration(duration)}</Text>
           {recordingStatus === 'recording' && (
             <Animated.View
               style={[
                 styles.recordingIndicator,
+                isTablet && styles.recordingIndicatorTablet,
                 { transform: [{ scale: pulseAnim }] },
               ]}
             />
@@ -255,16 +260,17 @@ const RecordScreen: React.FC = () => {
         </View>
 
         {/* Waveform placeholder */}
-        <View style={styles.waveformContainer}>
+        <View style={[styles.waveformContainer, isTablet && styles.waveformContainerTablet]}>
           {recordingStatus === 'recording' ? (
             <View style={styles.waveform}>
-              {[...Array(20)].map((_, i) => (
+              {[...Array(isTablet ? 30 : 20)].map((_, i) => (
                 <Animated.View
                   key={i}
                   style={[
                     styles.waveformBar,
+                    isTablet && styles.waveformBarTablet,
                     {
-                      height: Math.random() * 60 + 20,
+                      height: Math.random() * (isTablet ? 80 : 60) + 20,
                       opacity: 0.5 + Math.random() * 0.5,
                     },
                   ]}
@@ -272,81 +278,89 @@ const RecordScreen: React.FC = () => {
               ))}
             </View>
           ) : (
-            <Text style={styles.waveformPlaceholder}>
-              {recordingStatus === 'stopped'
-                ? '✓ Kayıt tamamlandı'
-                : '🎙️ Kayda başlamak için butona tıklayın'}
-            </Text>
+            <View style={styles.waveformPlaceholderContainer}>
+              {recordingStatus === 'stopped' ? (
+                <>
+                  <Ionicons name="checkmark-circle" size={isTablet ? 48 : 40} color={Colors.success} style={{ marginBottom: 12 }} />
+                  <Text style={[styles.waveformPlaceholder, isTablet && styles.waveformPlaceholderTablet]}>Kayıt tamamlandı</Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="mic" size={isTablet ? 48 : 40} color={Colors.textSecondary} style={{ marginBottom: 12 }} />
+                  <Text style={[styles.waveformPlaceholder, isTablet && styles.waveformPlaceholderTablet]}>Kayda başlamak için butona tıklayın</Text>
+                </>
+              )}
+            </View>
           )}
         </View>
 
         {/* Record controls */}
-        <View style={styles.controlsContainer}>
+        <View style={[styles.controlsContainer, isTablet && styles.controlsContainerTablet]}>
           {recordingStatus === 'idle' && (
             <>
-              <TouchableOpacity style={styles.uploadButton} onPress={pickDocument}>
-                <Text style={styles.uploadIcon}>📁</Text>
-                <Text style={styles.uploadText}>Dosya Yükle</Text>
+              <TouchableOpacity style={[styles.uploadButton, isTablet && styles.uploadButtonTablet]} onPress={pickDocument}>
+                <Ionicons name="folder-open" size={isTablet ? 28 : 24} color={Colors.primary} />
+                <Text style={[styles.uploadText, isTablet && styles.uploadTextTablet]}>Dosya Yükle</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.recordButton} onPress={startRecording}>
-                <View style={styles.recordButtonInner} />
+              <TouchableOpacity style={[styles.recordButton, isTablet && styles.recordButtonTablet]} onPress={startRecording}>
+                <View style={[styles.recordButtonInner, isTablet && styles.recordButtonInnerTablet]} />
               </TouchableOpacity>
 
-              <View style={{ width: 80 }} />
+              <View style={{ width: isTablet ? 100 : 80 }} />
             </>
           )}
 
           {recordingStatus === 'recording' && (
             <>
-              <TouchableOpacity style={styles.controlButton} onPress={pauseRecording}>
-                <Text style={styles.controlIcon}>⏸️</Text>
+              <TouchableOpacity style={[styles.controlButton, isTablet && styles.controlButtonTablet]} onPress={pauseRecording}>
+                <Ionicons name="pause" size={isTablet ? 28 : 24} color={Colors.textPrimary} />
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.stopButton} onPress={stopRecording}>
-                <View style={styles.stopButtonInner} />
+              <TouchableOpacity style={[styles.stopButton, isTablet && styles.stopButtonTablet]} onPress={stopRecording}>
+                <View style={[styles.stopButtonInner, isTablet && styles.stopButtonInnerTablet]} />
               </TouchableOpacity>
 
-              <View style={{ width: 60 }} />
+              <View style={{ width: isTablet ? 72 : 60 }} />
             </>
           )}
 
           {recordingStatus === 'paused' && (
             <>
-              <TouchableOpacity style={styles.controlButton} onPress={discardRecording}>
-                <Text style={styles.controlIcon}>🗑️</Text>
+              <TouchableOpacity style={[styles.controlButton, isTablet && styles.controlButtonTablet]} onPress={discardRecording}>
+                <Ionicons name="trash-outline" size={isTablet ? 28 : 24} color={Colors.error} />
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.recordButton} onPress={resumeRecording}>
-                <View style={styles.recordButtonInner} />
+              <TouchableOpacity style={[styles.recordButton, isTablet && styles.recordButtonTablet]} onPress={resumeRecording}>
+                <View style={[styles.recordButtonInner, isTablet && styles.recordButtonInnerTablet]} />
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.controlButton} onPress={stopRecording}>
-                <Text style={styles.controlIcon}>✓</Text>
+              <TouchableOpacity style={[styles.controlButton, isTablet && styles.controlButtonTablet]} onPress={stopRecording}>
+                <Ionicons name="checkmark" size={isTablet ? 28 : 24} color={Colors.success} />
               </TouchableOpacity>
             </>
           )}
 
           {recordingStatus === 'stopped' && (
             <>
-              <TouchableOpacity style={styles.controlButton} onPress={discardRecording}>
-                <Text style={styles.controlIcon}>🗑️</Text>
+              <TouchableOpacity style={[styles.controlButton, isTablet && styles.controlButtonTablet]} onPress={discardRecording}>
+                <Ionicons name="trash-outline" size={isTablet ? 28 : 24} color={Colors.error} />
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.recordButton} onPress={startRecording}>
-                <View style={styles.recordButtonInner} />
+              <TouchableOpacity style={[styles.recordButton, isTablet && styles.recordButtonTablet]} onPress={startRecording}>
+                <View style={[styles.recordButtonInner, isTablet && styles.recordButtonInnerTablet]} />
               </TouchableOpacity>
 
-              <View style={{ width: 60 }} />
+              <View style={{ width: isTablet ? 72 : 60 }} />
             </>
           )}
         </View>
 
         {/* Note details (when stopped) */}
         {recordingStatus === 'stopped' && (
-          <View style={styles.detailsContainer}>
+          <View style={[styles.detailsContainer, isTablet && styles.detailsContainerTablet]}>
             <TextInput
-              style={styles.titleInput}
+              style={[styles.titleInput, isTablet && styles.titleInputTablet]}
               placeholder="Not başlığı girin..."
               placeholderTextColor={Colors.textMuted}
               value={title}
@@ -354,18 +368,19 @@ const RecordScreen: React.FC = () => {
             />
 
             <TouchableOpacity
-              style={styles.topicSelector}
+              style={[styles.topicSelector, isTablet && styles.topicSelectorTablet]}
               onPress={() => setShowTopicModal(true)}
             >
               <View style={styles.topicSelectorContent}>
-                <Text style={styles.topicSelectorIcon}>{selectedTopic?.icon}</Text>
-                <Text style={styles.topicSelectorText}>{selectedTopic?.name}</Text>
+                <Text style={[styles.topicSelectorIcon, isTablet && styles.topicSelectorIconTablet]}>{selectedTopic?.icon}</Text>
+                <Text style={[styles.topicSelectorText, isTablet && styles.topicSelectorTextTablet]}>{selectedTopic?.name}</Text>
               </View>
-              <Text style={styles.topicSelectorArrow}>›</Text>
+              <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textSecondary} />
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.saveButton} onPress={saveNote}>
-              <Text style={styles.saveButtonText}>Notu Kaydet</Text>
+            <TouchableOpacity style={[styles.saveButton, isTablet && styles.saveButtonTablet]} onPress={saveNote}>
+              <Ionicons name="save-outline" size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
+              <Text style={[styles.saveButtonText, isTablet && styles.saveButtonTextTablet]}>Notu Kaydet</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -379,11 +394,11 @@ const RecordScreen: React.FC = () => {
         onRequestClose={() => setShowTopicModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, isTablet && styles.modalContentTablet]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Kategori Seç</Text>
-              <TouchableOpacity onPress={() => setShowTopicModal(false)}>
-                <Text style={styles.modalClose}>✕</Text>
+              <Text style={[styles.modalTitle, isTablet && styles.modalTitleTablet]}>Kategori Seç</Text>
+              <TouchableOpacity onPress={() => setShowTopicModal(false)} style={styles.modalCloseButton}>
+                <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -393,6 +408,7 @@ const RecordScreen: React.FC = () => {
                   key={topic.id}
                   style={[
                     styles.topicItem,
+                    isTablet && styles.topicItemTablet,
                     selectedTopicId === topic.id && styles.topicItemSelected,
                   ]}
                   onPress={() => {
@@ -400,12 +416,12 @@ const RecordScreen: React.FC = () => {
                     setShowTopicModal(false);
                   }}
                 >
-                  <View style={[styles.topicItemIcon, { backgroundColor: topic.color + '30' }]}>
-                    <Text>{topic.icon}</Text>
+                  <View style={[styles.topicItemIcon, isTablet && styles.topicItemIconTablet, { backgroundColor: topic.color + '30' }]}>
+                    <Text style={{ fontSize: isTablet ? 20 : 16 }}>{topic.icon}</Text>
                   </View>
-                  <Text style={styles.topicItemName}>{topic.name}</Text>
+                  <Text style={[styles.topicItemName, isTablet && styles.topicItemNameTablet]}>{topic.name}</Text>
                   {selectedTopicId === topic.id && (
-                    <Text style={styles.topicItemCheck}>✓</Text>
+                    <Ionicons name="checkmark-circle" size={isTablet ? 24 : 20} color={Colors.primary} />
                   )}
                 </TouchableOpacity>
               ))}
@@ -430,18 +446,30 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 20,
   },
-  backButton: {
-    fontSize: 24,
-    color: Colors.textSecondary,
+  headerTablet: {
+    paddingHorizontal: 40,
+    paddingTop: 70,
+  },
+  closeButton: {
+    padding: 4,
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: Colors.textPrimary,
   },
+  headerTitleTablet: {
+    fontSize: 22,
+  },
   content: {
     flex: 1,
     paddingHorizontal: 20,
+  },
+  contentTablet: {
+    paddingHorizontal: 60,
+    maxWidth: 800,
+    alignSelf: 'center',
+    width: '100%',
   },
   durationContainer: {
     alignItems: 'center',
@@ -455,6 +483,9 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
+  durationTextTablet: {
+    fontSize: 80,
+  },
   recordingIndicator: {
     width: 12,
     height: 12,
@@ -462,11 +493,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.error,
     marginLeft: 16,
   },
+  recordingIndicatorTablet: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    marginLeft: 20,
+  },
   waveformContainer: {
     height: 100,
     justifyContent: 'center',
     alignItems: 'center',
     marginVertical: 40,
+  },
+  waveformContainerTablet: {
+    height: 140,
+    marginVertical: 50,
   },
   waveform: {
     flexDirection: 'row',
@@ -479,10 +520,20 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     borderRadius: 2,
   },
+  waveformBarTablet: {
+    width: 6,
+    borderRadius: 3,
+  },
+  waveformPlaceholderContainer: {
+    alignItems: 'center',
+  },
   waveformPlaceholder: {
     fontSize: 16,
     color: Colors.textSecondary,
     textAlign: 'center',
+  },
+  waveformPlaceholderTablet: {
+    fontSize: 18,
   },
   controlsContainer: {
     flexDirection: 'row',
@@ -491,17 +542,25 @@ const styles = StyleSheet.create({
     gap: 32,
     marginBottom: 40,
   },
+  controlsContainerTablet: {
+    gap: 48,
+    marginBottom: 50,
+  },
   uploadButton: {
     alignItems: 'center',
     width: 80,
   },
-  uploadIcon: {
-    fontSize: 24,
-    marginBottom: 4,
+  uploadButtonTablet: {
+    width: 100,
   },
   uploadText: {
     fontSize: 12,
     color: Colors.textSecondary,
+    marginTop: 8,
+  },
+  uploadTextTablet: {
+    fontSize: 14,
+    marginTop: 10,
   },
   recordButton: {
     width: 80,
@@ -513,11 +572,22 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: Colors.error,
   },
+  recordButtonTablet: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 5,
+  },
   recordButtonInner: {
     width: 32,
     height: 32,
     borderRadius: 16,
     backgroundColor: Colors.error,
+  },
+  recordButtonInnerTablet: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   stopButton: {
     width: 80,
@@ -529,11 +599,22 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: Colors.error,
   },
+  stopButtonTablet: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 5,
+  },
   stopButtonInner: {
     width: 28,
     height: 28,
     borderRadius: 4,
     backgroundColor: Colors.error,
+  },
+  stopButtonInnerTablet: {
+    width: 36,
+    height: 36,
+    borderRadius: 6,
   },
   controlButton: {
     width: 60,
@@ -545,11 +626,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  controlIcon: {
-    fontSize: 24,
+  controlButtonTablet: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
   },
   detailsContainer: {
     gap: 16,
+  },
+  detailsContainerTablet: {
+    gap: 20,
   },
   titleInput: {
     backgroundColor: Colors.backgroundSecondary,
@@ -559,6 +645,11 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  titleInputTablet: {
+    padding: 20,
+    fontSize: 18,
+    borderRadius: 16,
   },
   topicSelector: {
     backgroundColor: Colors.backgroundSecondary,
@@ -570,6 +661,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  topicSelectorTablet: {
+    padding: 20,
+    borderRadius: 16,
+  },
   topicSelectorContent: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -578,25 +673,38 @@ const styles = StyleSheet.create({
     fontSize: 20,
     marginRight: 12,
   },
+  topicSelectorIconTablet: {
+    fontSize: 24,
+    marginRight: 16,
+  },
   topicSelectorText: {
     fontSize: 16,
     color: Colors.textPrimary,
   },
-  topicSelectorArrow: {
-    fontSize: 24,
-    color: Colors.textSecondary,
+  topicSelectorTextTablet: {
+    fontSize: 18,
   },
   saveButton: {
+    flexDirection: 'row',
+    justifyContent: 'center',
     backgroundColor: Colors.primary,
     borderRadius: 12,
     padding: 18,
     alignItems: 'center',
     marginTop: 8,
   },
+  saveButtonTablet: {
+    padding: 22,
+    borderRadius: 16,
+    marginTop: 12,
+  },
   saveButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
+  },
+  saveButtonTextTablet: {
+    fontSize: 18,
   },
   modalOverlay: {
     flex: 1,
@@ -609,6 +717,14 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingBottom: 40,
     maxHeight: '60%',
+  },
+  modalContentTablet: {
+    maxWidth: 600,
+    alignSelf: 'center',
+    width: '100%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    maxHeight: '70%',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -623,9 +739,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.textPrimary,
   },
-  modalClose: {
-    fontSize: 24,
-    color: Colors.textSecondary,
+  modalTitleTablet: {
+    fontSize: 22,
+  },
+  modalCloseButton: {
+    padding: 4,
   },
   topicList: {
     padding: 16,
@@ -636,6 +754,11 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     marginBottom: 8,
+  },
+  topicItemTablet: {
+    padding: 20,
+    borderRadius: 16,
+    marginBottom: 12,
   },
   topicItemSelected: {
     backgroundColor: Colors.primary + '20',
@@ -648,14 +771,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 16,
   },
+  topicItemIconTablet: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    marginRight: 20,
+  },
   topicItemName: {
     flex: 1,
     fontSize: 16,
     color: Colors.textPrimary,
   },
-  topicItemCheck: {
+  topicItemNameTablet: {
     fontSize: 18,
-    color: Colors.primary,
   },
 });
 

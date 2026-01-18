@@ -6,9 +6,12 @@ import {
   ScrollView,
   TouchableOpacity,
   FlatList,
+  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { groupNotesByDay, formatDate, formatTime, formatDuration } from '../utils/dateUtils';
@@ -19,6 +22,8 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const { state, getTopicById } = useApp();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const dayGroups = useMemo(() => groupNotesByDay(state.notes), [state.notes]);
 
@@ -48,14 +53,14 @@ const HomeScreen: React.FC = () => {
 
         <View style={styles.noteFooter}>
           <View style={styles.durationContainer}>
-            <Text style={styles.durationIcon}>🎙️</Text>
-            <Text style={styles.durationText}>{formatDuration(note.duration)}</Text>
+            <Ionicons name="mic" size={isTablet ? 18 : 14} color={Colors.textSecondary} />
+            <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>{formatDuration(note.duration)}</Text>
           </View>
           
           {note.summary && (
             <View style={styles.summaryBadge}>
-              <Text style={styles.summaryIcon}>✨</Text>
-              <Text style={styles.summaryText}>Özet mevcut</Text>
+              <Ionicons name="sparkles" size={isTablet ? 14 : 12} color={Colors.accent} />
+              <Text style={[styles.summaryText, isTablet && styles.summaryTextTablet]}>Özet mevcut</Text>
             </View>
           )}
         </View>
@@ -77,16 +82,19 @@ const HomeScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, isTablet && styles.headerTablet]}>
         <View>
-          <Text style={styles.greeting}>Merhaba! 👋</Text>
-          <Text style={styles.title}>Sesli Notların</Text>
+          <View style={styles.greetingRow}>
+            <Text style={[styles.greeting, isTablet && styles.greetingTablet]}>Merhaba!</Text>
+            <Ionicons name="hand-right" size={isTablet ? 22 : 18} color={Colors.accent} style={styles.waveIcon} />
+          </View>
+          <Text style={[styles.title, isTablet && styles.titleTablet]}>Sesli Notların</Text>
         </View>
         <TouchableOpacity
-          style={styles.addButton}
+          style={[styles.addButton, isTablet && styles.addButtonTablet]}
           onPress={() => navigation.navigate('Record')}
         >
-          <Text style={styles.addButtonText}>+</Text>
+          <Ionicons name="add" size={isTablet ? 32 : 28} color={Colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -109,16 +117,19 @@ const HomeScreen: React.FC = () => {
       {/* Notes List */}
       {state.notes.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyIcon}>🎙️</Text>
-          <Text style={styles.emptyTitle}>Henüz not yok</Text>
-          <Text style={styles.emptyDescription}>
+          <View style={styles.emptyIconContainer}>
+            <Ionicons name="mic-outline" size={isTablet ? 80 : 64} color={Colors.primary} />
+          </View>
+          <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>Henüz not yok</Text>
+          <Text style={[styles.emptyDescription, isTablet && styles.emptyDescriptionTablet]}>
             İlk sesli notunuzu kaydetmek için aşağıdaki butona tıklayın
           </Text>
           <TouchableOpacity
-            style={styles.emptyButton}
+            style={[styles.emptyButton, isTablet && styles.emptyButtonTablet]}
             onPress={() => navigation.navigate('Record')}
           >
-            <Text style={styles.emptyButtonText}>Kayıt Başlat</Text>
+            <Ionicons name="mic" size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
+            <Text style={[styles.emptyButtonText, isTablet && styles.emptyButtonTextTablet]}>Kayıt Başlat</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -147,15 +158,34 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 20,
   },
+  headerTablet: {
+    paddingHorizontal: 40,
+    paddingTop: 70,
+    paddingBottom: 28,
+  },
+  greetingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  waveIcon: {
+    marginLeft: 6,
+  },
   greeting: {
     fontSize: 16,
     color: Colors.textSecondary,
     marginBottom: 4,
   },
+  greetingTablet: {
+    fontSize: 20,
+    marginBottom: 6,
+  },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
     color: Colors.textPrimary,
+  },
+  titleTablet: {
+    fontSize: 36,
   },
   addButton: {
     width: 50,
@@ -170,10 +200,10 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 8,
   },
-  addButtonText: {
-    fontSize: 28,
-    color: Colors.textPrimary,
-    fontWeight: '300',
+  addButtonTablet: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
   },
   statsContainer: {
     flexDirection: 'row',
@@ -272,13 +302,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 16,
   },
-  durationIcon: {
-    fontSize: 14,
-    marginRight: 6,
-  },
   durationText: {
     fontSize: 13,
     color: Colors.textSecondary,
+    marginLeft: 6,
+  },
+  durationTextTablet: {
+    fontSize: 15,
+    marginLeft: 8,
   },
   summaryBadge: {
     flexDirection: 'row',
@@ -288,13 +319,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 12,
   },
-  summaryIcon: {
-    fontSize: 12,
-    marginRight: 4,
-  },
   summaryText: {
     fontSize: 12,
     color: Colors.accent,
+    marginLeft: 4,
+  },
+  summaryTextTablet: {
+    fontSize: 14,
+    marginLeft: 6,
   },
   emptyContainer: {
     flex: 1,
@@ -302,8 +334,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 40,
   },
-  emptyIcon: {
-    fontSize: 64,
+  emptyIconContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: Colors.primary + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 24,
   },
   emptyTitle: {
@@ -312,6 +349,10 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginBottom: 8,
   },
+  emptyTitleTablet: {
+    fontSize: 28,
+    marginBottom: 12,
+  },
   emptyDescription: {
     fontSize: 14,
     color: Colors.textSecondary,
@@ -319,16 +360,32 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: 32,
   },
+  emptyDescriptionTablet: {
+    fontSize: 18,
+    lineHeight: 28,
+    marginBottom: 40,
+    maxWidth: 400,
+  },
   emptyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Colors.primary,
     paddingVertical: 14,
     paddingHorizontal: 32,
     borderRadius: 12,
   },
+  emptyButtonTablet: {
+    paddingVertical: 18,
+    paddingHorizontal: 40,
+    borderRadius: 16,
+  },
   emptyButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
+  },
+  emptyButtonTextTablet: {
+    fontSize: 18,
   },
 });
 

@@ -1,5 +1,5 @@
 import * as FileSystem from 'expo-file-system';
-import { NoteSummary, QuizQuestion } from '../types';
+import { NoteSummary, QuizQuestion, MindMap, MindMapNode, MindMapEdge } from '../types';
 
 const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
 
@@ -223,4 +223,215 @@ export const generateQuizFromNote = async (
     transcription || '',
     questionCount
   );
+};
+
+// Beyin haritası oluştur
+export const generateMindMapFromSummary = async (
+  title: string,
+  summary: NoteSummary,
+  transcription?: string
+): Promise<MindMap> => {
+  try {
+    const prompt = `
+Aşağıdaki ders notu içeriğinden detaylı bir beyin haritası (mind map) oluştur.
+Beyin haritası hiyerarşik bir yapıda olmalı: Merkez -> Ana Dallar -> Alt Dallar -> Detaylar
+
+İÇERİK BAŞLIĞI: ${title}
+
+ANA NOKTALAR:
+${summary.mainPoints.map((p, i) => `${i + 1}. ${p}`).join('\n')}
+
+DETAYLI ÖZET:
+${summary.detailedSummary}
+
+ANAHTAR KELİMELER:
+${summary.keywords.join(', ')}
+
+${transcription ? `TRANSKRİPSİYON:\n${transcription}` : ''}
+
+Yanıtını kesinlikle JSON formatında ver. Örnek format:
+{
+  "nodes": [
+    { "id": "root", "label": "Ana Konu", "type": "root" },
+    { "id": "main1", "label": "Ana Dal 1", "type": "main" },
+    { "id": "main2", "label": "Ana Dal 2", "type": "main" },
+    { "id": "sub1_1", "label": "Alt Konu 1.1", "type": "sub" },
+    { "id": "sub1_2", "label": "Alt Konu 1.2", "type": "sub" },
+    { "id": "detail1_1_1", "label": "Detay", "type": "detail" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "root", "target": "main1" },
+    { "id": "e2", "source": "root", "target": "main2" },
+    { "id": "e3", "source": "main1", "target": "sub1_1" },
+    { "id": "e4", "source": "main1", "target": "sub1_2" },
+    { "id": "e5", "source": "sub1_1", "target": "detail1_1_1" }
+  ]
+}
+
+Önemli kurallar:
+- Root node (type: "root") sadece 1 tane olmalı ve konunun ana başlığını içermeli
+- Ana dallar (type: "main") 3-6 adet olmalı ve ana kavramları temsil etmeli
+- Alt dallar (type: "sub") her ana dal için 2-4 adet olmalı
+- Detay düğümleri (type: "detail") önemli noktalar ve örnekler için kullanılmalı
+- Toplam node sayısı 15-30 arasında olmalı
+- Her node için benzersiz id kullan (örn: main1, sub1_1, detail1_1_1)
+- Label'lar kısa ve öz olmalı (max 5-6 kelime)
+- Edge'ler parent-child ilişkisini göstermeli
+- Türkçe yanıt ver
+- Sadece JSON döndür, açıklama ekleme
+`;
+
+    const responseText = await callGeminiAPI(prompt);
+    
+    // JSON'u parse et
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      throw new Error('JSON formatında yanıt alınamadı');
+    }
+    
+    const mindMapData = JSON.parse(jsonMatch[0]);
+    
+    // Node'lara pozisyon hesapla
+    const nodesWithPositions = calculateNodePositions(mindMapData.nodes, mindMapData.edges);
+    
+    return {
+      nodes: nodesWithPositions,
+      edges: mindMapData.edges || [],
+      generatedAt: new Date(),
+    };
+  } catch (error) {
+    console.error('Beyin haritası oluşturulurken hata:', error);
+    throw error;
+  }
+};
+
+// Node pozisyonlarını hesapla (radyal layout - daha geniş aralıklı)
+const calculateNodePositions = (
+  nodes: Array<{ id: string; label: string; type: string }>,
+  edges: MindMapEdge[]
+): MindMapNode[] => {
+  const centerX = 500;
+  const centerY = 400;
+  
+  // Parent-child ilişkilerini bul
+  const childrenMap: { [key: string]: string[] } = {};
+  edges.forEach(edge => {
+    if (!childrenMap[edge.source]) {
+      childrenMap[edge.source] = [];
+    }
+    childrenMap[edge.source].push(edge.target);
+  });
+  
+  const positionedNodes: MindMapNode[] = [];
+  
+  // Root node'u ortaya yerleştir
+  const rootNode = nodes.find(n => n.type === 'root');
+  if (rootNode) {
+    positionedNodes.push({
+      ...rootNode,
+      type: rootNode.type as 'root' | 'main' | 'sub' | 'detail',
+      position: { x: centerX, y: centerY },
+    });
+  }
+  
+  // Ana dalları çevreye yerleştir - DAHA GENİŞ ARALIK
+  const mainNodes = nodes.filter(n => n.type === 'main');
+  const mainRadius = 280; // 180'den 280'e artırıldı
+  mainNodes.forEach((node, index) => {
+    const angle = (2 * Math.PI * index) / mainNodes.length - Math.PI / 2;
+    positionedNodes.push({
+      ...node,
+      type: node.type as 'root' | 'main' | 'sub' | 'detail',
+      position: {
+        x: centerX + mainRadius * Math.cos(angle),
+        y: centerY + mainRadius * Math.sin(angle),
+      },
+    });
+  });
+  
+  // Alt dalları yerleştir - DAHA GENİŞ ARALIK
+  const subNodes = nodes.filter(n => n.type === 'sub');
+  subNodes.forEach(node => {
+    const parentEdge = edges.find(e => e.target === node.id);
+    const parentNode = positionedNodes.find(n => n.id === parentEdge?.source);
+    
+    if (parentNode) {
+      const siblings = childrenMap[parentNode.id] || [];
+      const siblingIndex = siblings.indexOf(node.id);
+      const siblingCount = siblings.length;
+      
+      const dx = parentNode.position.x - centerX;
+      const dy = parentNode.position.y - centerY;
+      const parentAngle = Math.atan2(dy, dx);
+      
+      const spreadAngle = Math.PI / 3; // 45'den 60 dereceye artırıldı
+      const subRadius = 180; // 120'den 180'e artırıldı
+      const angleOffset = siblingCount > 1 
+        ? spreadAngle * (siblingIndex - (siblingCount - 1) / 2) / Math.max(siblingCount - 1, 1)
+        : 0;
+      
+      const angle = parentAngle + angleOffset;
+      
+      positionedNodes.push({
+        ...node,
+        type: node.type as 'root' | 'main' | 'sub' | 'detail',
+        position: {
+          x: parentNode.position.x + subRadius * Math.cos(angle),
+          y: parentNode.position.y + subRadius * Math.sin(angle),
+        },
+      });
+    }
+  });
+  
+  // Detay node'larını yerleştir - DAHA GENİŞ ARALIK
+  const detailNodes = nodes.filter(n => n.type === 'detail');
+  detailNodes.forEach(node => {
+    const parentEdge = edges.find(e => e.target === node.id);
+    const parentNode = positionedNodes.find(n => n.id === parentEdge?.source);
+    
+    if (parentNode) {
+      const siblings = childrenMap[parentNode.id] || [];
+      const siblingIndex = siblings.indexOf(node.id);
+      const siblingCount = siblings.length;
+      
+      const dx = parentNode.position.x - centerX;
+      const dy = parentNode.position.y - centerY;
+      const parentAngle = Math.atan2(dy, dx);
+      
+      const spreadAngle = Math.PI / 4; // 30'dan 45 dereceye artırıldı
+      const detailRadius = 140; // 80'den 140'a artırıldı
+      const angleOffset = siblingCount > 1 
+        ? spreadAngle * (siblingIndex - (siblingCount - 1) / 2) / Math.max(siblingCount - 1, 1)
+        : 0;
+      
+      const angle = parentAngle + angleOffset;
+      
+      positionedNodes.push({
+        ...node,
+        type: node.type as 'root' | 'main' | 'sub' | 'detail',
+        position: {
+          x: parentNode.position.x + detailRadius * Math.cos(angle),
+          y: parentNode.position.y + detailRadius * Math.sin(angle),
+        },
+      });
+    }
+  });
+  
+  return positionedNodes;
+};
+
+// Ses dosyasından beyin haritası oluştur (özet yoksa önce özet oluştur)
+export const generateMindMapFromNote = async (
+  title: string,
+  audioUri: string,
+  summary?: NoteSummary,
+  transcription?: string
+): Promise<MindMap> => {
+  if (summary && summary.detailedSummary) {
+    return generateMindMapFromSummary(title, summary, transcription);
+  }
+  
+  // Özet yoksa önce oluştur
+  const newSummary = await generateSummaryFromAudio(audioUri);
+  return generateMindMapFromSummary(title, newSummary, transcription);
 };

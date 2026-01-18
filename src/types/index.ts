@@ -7,6 +7,32 @@ export interface VoiceNote {
   topicId: string;
   summary?: NoteSummary;
   transcription?: string;
+  mindMap?: MindMap;
+}
+
+// Mind Map Types
+export interface MindMapNode {
+  id: string;
+  label: string;
+  type: 'root' | 'main' | 'sub' | 'detail' | 'note';
+  notes?: string; // Kullanıcı notu
+  color?: string;
+  position: { x: number; y: number };
+}
+
+export interface MindMapEdge {
+  id: string;
+  source: string;
+  target: string;
+  label?: string;
+  isCustom?: boolean; // Kullanıcı tarafından eklenen bağlantı
+}
+
+export interface MindMap {
+  nodes: MindMapNode[];
+  edges: MindMapEdge[];
+  generatedAt: Date;
+  lastEditedAt?: Date;
 }
 
 export interface NoteSummary {

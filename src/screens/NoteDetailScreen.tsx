@@ -9,10 +9,12 @@ import {
   ActivityIndicator,
   TextInput,
   Modal,
+  useWindowDimensions,
 } from 'react-native';
 import { Audio } from 'expo-av';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 // uuid yerine basit ID üretici - React Native uyumluluğu için
 const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
@@ -20,9 +22,9 @@ const generateId = (): string => {
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { formatDateTime, formatDuration, formatDurationLong } from '../utils/dateUtils';
-import { generateSummaryFromAudio, generateQuizFromNote } from '../services/geminiService';
+import { generateSummaryFromAudio, generateQuizFromNote, generateMindMapFromNote } from '../services/geminiService';
 import { RootStackParamList } from '../navigation/types';
-import { Quiz } from '../types';
+import { Quiz, MindMap } from '../types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'NoteDetail'>;
@@ -31,6 +33,8 @@ const NoteDetailScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { noteId } = route.params;
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const { state, updateNote, deleteNote, addQuiz, getTopicById, getQuizzesByNote } = useApp();
   const note = state.notes.find((n) => n.id === noteId);
@@ -41,6 +45,7 @@ const NoteDetailScreen: React.FC = () => {
   const [playbackPosition, setPlaybackPosition] = useState(0);
   const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
   const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
+  const [isGeneratingMindMap, setIsGeneratingMindMap] = useState(false);
   const [showQuizModal, setShowQuizModal] = useState(false);
   const [questionCount, setQuestionCount] = useState('5');
 
@@ -180,6 +185,37 @@ const NoteDetailScreen: React.FC = () => {
     }
   };
 
+  const handleGenerateMindMap = async () => {
+    // Eğer zaten mind map varsa, direkt açalım
+    if (note.mindMap) {
+      navigation.navigate('MindMap', { noteId: note.id });
+      return;
+    }
+
+    setIsGeneratingMindMap(true);
+    try {
+      const mindMap = await generateMindMapFromNote(
+        note.title,
+        note.audioUri,
+        note.summary,
+        note.transcription
+      );
+      
+      await updateNote({ ...note, mindMap });
+      Alert.alert('Başarılı', 'Beyin haritası oluşturuldu!', [
+        {
+          text: 'Görüntüle',
+          onPress: () => navigation.navigate('MindMap', { noteId: note.id }),
+        },
+      ]);
+    } catch (error) {
+      console.error('Beyin haritası oluşturulurken hata:', error);
+      Alert.alert('Hata', 'Beyin haritası oluşturulurken bir hata oluştu. Lütfen önce özet oluşturun.');
+    } finally {
+      setIsGeneratingMindMap(false);
+    }
+  };
+
   const handleDeleteNote = () => {
     Alert.alert(
       'Notu Sil',
@@ -203,90 +239,132 @@ const NoteDetailScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backButton}>←</Text>
+      <View style={[styles.header, isTablet && styles.headerTablet]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerButton}>
+          <Ionicons name="arrow-back" size={isTablet ? 28 : 24} color={Colors.textPrimary} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleDeleteNote}>
-          <Text style={styles.deleteButton}>🗑️</Text>
+        <TouchableOpacity onPress={handleDeleteNote} style={styles.headerButton}>
+          <Ionicons name="trash-outline" size={isTablet ? 26 : 22} color={Colors.error} />
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={[styles.content, isTablet && styles.contentTablet]} showsVerticalScrollIndicator={false}>
         {/* Topic badge */}
         <View style={[styles.topicBadge, { backgroundColor: topic?.color + '30' }]}>
-          <Text style={styles.topicIcon}>{topic?.icon}</Text>
-          <Text style={[styles.topicName, { color: topic?.color }]}>{topic?.name}</Text>
+          <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{topic?.icon}</Text>
+          <Text style={[styles.topicName, isTablet && styles.topicNameTablet, { color: topic?.color }]}>{topic?.name}</Text>
         </View>
 
         {/* Title */}
-        <Text style={styles.title}>{note.title}</Text>
-        <Text style={styles.date}>{formatDateTime(new Date(note.createdAt))}</Text>
+        <Text style={[styles.title, isTablet && styles.titleTablet]}>{note.title}</Text>
+        <Text style={[styles.date, isTablet && styles.dateTablet]}>{formatDateTime(new Date(note.createdAt))}</Text>
 
         {/* Audio Player */}
-        <View style={styles.playerContainer}>
-          <TouchableOpacity style={styles.playButton} onPress={togglePlayback}>
-            <Text style={styles.playButtonIcon}>{isPlaying ? '⏸️' : '▶️'}</Text>
+        <View style={[styles.playerContainer, isTablet && styles.playerContainerTablet]}>
+          <TouchableOpacity style={[styles.playButton, isTablet && styles.playButtonTablet]} onPress={togglePlayback}>
+            <Ionicons 
+              name={isPlaying ? 'pause' : 'play'} 
+              size={isTablet ? 32 : 24} 
+              color={Colors.textPrimary}
+              style={{ marginLeft: isPlaying ? 0 : 3 }} 
+            />
           </TouchableOpacity>
 
           <View style={styles.playerInfo}>
-            <View style={styles.progressBarContainer}>
+            <View style={[styles.progressBarContainer, isTablet && styles.progressBarContainerTablet]}>
               <View style={[styles.progressBar, { width: `${progressPercentage}%` }]} />
             </View>
             <View style={styles.timeContainer}>
-              <Text style={styles.timeText}>{formatDuration(playbackPosition)}</Text>
-              <Text style={styles.timeText}>{formatDuration(note.duration)}</Text>
+              <Text style={[styles.timeText, isTablet && styles.timeTextTablet]}>{formatDuration(playbackPosition)}</Text>
+              <Text style={[styles.timeText, isTablet && styles.timeTextTablet]}>{formatDuration(note.duration)}</Text>
             </View>
           </View>
         </View>
 
         {/* Duration info */}
-        <Text style={styles.durationInfo}>
-          🎙️ Kayıt süresi: {formatDurationLong(note.duration)}
-        </Text>
+        <View style={styles.durationInfoContainer}>
+          <Ionicons name="mic" size={isTablet ? 18 : 16} color={Colors.textSecondary} />
+          <Text style={[styles.durationInfo, isTablet && styles.durationInfoTablet]}>
+            Kayıt süresi: {formatDurationLong(note.duration)}
+          </Text>
+        </View>
 
         {/* AI Actions */}
-        <View style={styles.actionsContainer}>
-          <Text style={styles.sectionTitle}>AI Araçları</Text>
+        <View style={[styles.actionsContainer, isTablet && styles.actionsContainerTablet]}>
+          <View style={styles.sectionTitleRow}>
+            <Ionicons name="flash" size={isTablet ? 22 : 18} color={Colors.accent} />
+            <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>AI Araçları</Text>
+          </View>
 
           <TouchableOpacity
-            style={[styles.actionButton, isGeneratingSummary && styles.actionButtonDisabled]}
+            style={[styles.actionButton, isTablet && styles.actionButtonTablet, isGeneratingSummary && styles.actionButtonDisabled]}
             onPress={handleGenerateSummary}
             disabled={isGeneratingSummary}
           >
             {isGeneratingSummary ? (
-              <ActivityIndicator color={Colors.textPrimary} />
+              <ActivityIndicator color={Colors.textPrimary} size={isTablet ? 'large' : 'small'} />
             ) : (
               <>
-                <Text style={styles.actionIcon}>✨</Text>
+                <View style={[styles.actionIconContainer, { backgroundColor: Colors.accent + '20' }]}>
+                  <Ionicons name="sparkles" size={isTablet ? 28 : 24} color={Colors.accent} />
+                </View>
                 <View style={styles.actionContent}>
-                  <Text style={styles.actionTitle}>
+                  <Text style={[styles.actionTitle, isTablet && styles.actionTitleTablet]}>
                     {note.summary ? 'Özeti Yenile' : 'AI Özet Oluştur'}
                   </Text>
-                  <Text style={styles.actionDescription}>
+                  <Text style={[styles.actionDescription, isTablet && styles.actionDescriptionTablet]}>
                     Ses kaydından detaylı özet ve ana noktalar
                   </Text>
                 </View>
+                <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
               </>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionButton, isGeneratingQuiz && styles.actionButtonDisabled]}
+            style={[styles.actionButton, isTablet && styles.actionButtonTablet, isGeneratingQuiz && styles.actionButtonDisabled]}
             onPress={() => setShowQuizModal(true)}
             disabled={isGeneratingQuiz}
           >
             {isGeneratingQuiz ? (
-              <ActivityIndicator color={Colors.textPrimary} />
+              <ActivityIndicator color={Colors.textPrimary} size={isTablet ? 'large' : 'small'} />
             ) : (
               <>
-                <Text style={styles.actionIcon}>📝</Text>
+                <View style={[styles.actionIconContainer, { backgroundColor: Colors.primary + '20' }]}>
+                  <Ionicons name="help-circle" size={isTablet ? 28 : 24} color={Colors.primary} />
+                </View>
                 <View style={styles.actionContent}>
-                  <Text style={styles.actionTitle}>Quiz Oluştur</Text>
-                  <Text style={styles.actionDescription}>
+                  <Text style={[styles.actionTitle, isTablet && styles.actionTitleTablet]}>Quiz Oluştur</Text>
+                  <Text style={[styles.actionDescription, isTablet && styles.actionDescriptionTablet]}>
                     Ders notundan çoktan seçmeli sorular
                   </Text>
                 </View>
+                <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
+              </>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionButton, isTablet && styles.actionButtonTablet, isGeneratingMindMap && styles.actionButtonDisabled]}
+            onPress={handleGenerateMindMap}
+            disabled={isGeneratingMindMap}
+          >
+            {isGeneratingMindMap ? (
+              <ActivityIndicator color={Colors.textPrimary} size={isTablet ? 'large' : 'small'} />
+            ) : (
+              <>
+                <View style={[styles.actionIconContainer, { backgroundColor: Colors.accentSecondary + '20' }]}>
+                  <Ionicons name="git-network" size={isTablet ? 28 : 24} color={Colors.accentSecondary} />
+                </View>
+                <View style={styles.actionContent}>
+                  <Text style={[styles.actionTitle, isTablet && styles.actionTitleTablet]}>
+                    {note.mindMap ? 'Beyin Haritasını Görüntüle' : 'Beyin Haritası Oluştur'}
+                  </Text>
+                  <Text style={[styles.actionDescription, isTablet && styles.actionDescriptionTablet]}>
+                    {note.mindMap ? 'Düzenlenebilir görsel haritayı aç' : 'İçerikten görsel beyin haritası çıkar'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
               </>
             )}
           </TouchableOpacity>
@@ -294,33 +372,36 @@ const NoteDetailScreen: React.FC = () => {
 
         {/* Summary */}
         {note.summary && (
-          <View style={styles.summaryContainer}>
-            <Text style={styles.sectionTitle}>📋 Özet</Text>
+          <View style={[styles.summaryContainer, isTablet && styles.summaryContainerTablet]}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons name="document-text" size={isTablet ? 22 : 18} color={Colors.primary} />
+              <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>Özet</Text>
+            </View>
 
             <View style={styles.summarySection}>
-              <Text style={styles.summarySubtitle}>Ana Noktalar</Text>
+              <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>Ana Noktalar</Text>
               {note.summary.mainPoints.map((point, index) => (
                 <View key={index} style={styles.mainPointItem}>
-                  <Text style={styles.mainPointBullet}>•</Text>
-                  <Text style={styles.mainPointText}>{point}</Text>
+                  <Ionicons name="checkmark-circle" size={isTablet ? 18 : 16} color={Colors.primary} style={{ marginTop: 2 }} />
+                  <Text style={[styles.mainPointText, isTablet && styles.mainPointTextTablet]}>{point}</Text>
                 </View>
               ))}
             </View>
 
             <View style={styles.summarySection}>
-              <Text style={styles.summarySubtitle}>Detaylı Özet</Text>
-              <Text style={styles.detailedSummaryText}>
+              <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>Detaylı Özet</Text>
+              <Text style={[styles.detailedSummaryText, isTablet && styles.detailedSummaryTextTablet]}>
                 {note.summary.detailedSummary}
               </Text>
             </View>
 
             {note.summary.keywords.length > 0 && (
               <View style={styles.summarySection}>
-                <Text style={styles.summarySubtitle}>Anahtar Kelimeler</Text>
+                <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>Anahtar Kelimeler</Text>
                 <View style={styles.keywordsContainer}>
                   {note.summary.keywords.map((keyword, index) => (
-                    <View key={index} style={styles.keywordTag}>
-                      <Text style={styles.keywordText}>{keyword}</Text>
+                    <View key={index} style={[styles.keywordTag, isTablet && styles.keywordTagTablet]}>
+                      <Text style={[styles.keywordText, isTablet && styles.keywordTextTablet]}>{keyword}</Text>
                     </View>
                   ))}
                 </View>
@@ -331,18 +412,24 @@ const NoteDetailScreen: React.FC = () => {
 
         {/* Quizzes */}
         {quizzes.length > 0 && (
-          <View style={styles.quizzesContainer}>
-            <Text style={styles.sectionTitle}>📚 Quizler</Text>
+          <View style={[styles.quizzesContainer, isTablet && styles.quizzesContainerTablet]}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons name="school" size={isTablet ? 22 : 18} color={Colors.accentSecondary} />
+              <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>Quizler</Text>
+            </View>
             {quizzes.map((quiz) => (
               <TouchableOpacity
                 key={quiz.id}
-                style={styles.quizItem}
+                style={[styles.quizItem, isTablet && styles.quizItemTablet]}
                 onPress={() => navigation.navigate('Quiz', { quizId: quiz.id })}
               >
-                <Text style={styles.quizTitle}>{quiz.title}</Text>
-                <Text style={styles.quizInfo}>
-                  {quiz.questions.length} soru • {formatDateTime(new Date(quiz.createdAt))}
-                </Text>
+                <View style={styles.quizContent}>
+                  <Text style={[styles.quizTitle, isTablet && styles.quizTitleTablet]}>{quiz.title}</Text>
+                  <Text style={[styles.quizInfo, isTablet && styles.quizInfoTablet]}>
+                    {quiz.questions.length} soru • {formatDateTime(new Date(quiz.createdAt))}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
               </TouchableOpacity>
             ))}
           </View>
@@ -408,16 +495,22 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 16,
   },
-  backButton: {
-    fontSize: 28,
-    color: Colors.textPrimary,
+  headerTablet: {
+    paddingHorizontal: 40,
+    paddingTop: 70,
   },
-  deleteButton: {
-    fontSize: 24,
+  headerButton: {
+    padding: 8,
   },
   content: {
     flex: 1,
     paddingHorizontal: 20,
+  },
+  contentTablet: {
+    paddingHorizontal: 60,
+    maxWidth: 900,
+    alignSelf: 'center',
+    width: '100%',
   },
   topicBadge: {
     flexDirection: 'row',
@@ -432,9 +525,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginRight: 6,
   },
+  topicIconTablet: {
+    fontSize: 18,
+    marginRight: 8,
+  },
   topicName: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  topicNameTablet: {
+    fontSize: 16,
   },
   title: {
     fontSize: 28,
@@ -442,10 +542,18 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginBottom: 8,
   },
+  titleTablet: {
+    fontSize: 36,
+    marginBottom: 12,
+  },
   date: {
     fontSize: 14,
     color: Colors.textSecondary,
     marginBottom: 24,
+  },
+  dateTablet: {
+    fontSize: 16,
+    marginBottom: 32,
   },
   playerContainer: {
     flexDirection: 'row',
@@ -457,6 +565,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  playerContainerTablet: {
+    padding: 24,
+    borderRadius: 20,
+    marginBottom: 20,
+  },
   playButton: {
     width: 56,
     height: 56,
@@ -466,8 +579,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 16,
   },
-  playButtonIcon: {
-    fontSize: 24,
+  playButtonTablet: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    marginRight: 24,
   },
   playerInfo: {
     flex: 1,
@@ -478,6 +594,11 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     marginBottom: 8,
     overflow: 'hidden',
+  },
+  progressBarContainerTablet: {
+    height: 8,
+    borderRadius: 4,
+    marginBottom: 12,
   },
   progressBar: {
     height: '100%',
@@ -492,19 +613,43 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
   },
+  timeTextTablet: {
+    fontSize: 14,
+  },
+  durationInfoContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
   durationInfo: {
     fontSize: 14,
     color: Colors.textSecondary,
-    marginBottom: 24,
+    marginLeft: 8,
+  },
+  durationInfoTablet: {
+    fontSize: 16,
+    marginLeft: 10,
   },
   actionsContainer: {
     marginBottom: 24,
+  },
+  actionsContainerTablet: {
+    marginBottom: 32,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: Colors.textPrimary,
-    marginBottom: 16,
+    marginLeft: 8,
+  },
+  sectionTitleTablet: {
+    fontSize: 22,
+    marginLeft: 10,
   },
   actionButton: {
     flexDirection: 'row',
@@ -516,11 +661,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  actionButtonTablet: {
+    padding: 20,
+    borderRadius: 20,
+    marginBottom: 16,
+  },
   actionButtonDisabled: {
     opacity: 0.6,
   },
-  actionIcon: {
-    fontSize: 28,
+  actionIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginRight: 16,
   },
   actionContent: {
@@ -532,9 +686,16 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginBottom: 4,
   },
+  actionTitleTablet: {
+    fontSize: 18,
+    marginBottom: 6,
+  },
   actionDescription: {
     fontSize: 13,
     color: Colors.textSecondary,
+  },
+  actionDescriptionTablet: {
+    fontSize: 15,
   },
   summaryContainer: {
     backgroundColor: Colors.backgroundSecondary,
@@ -543,6 +704,11 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  summaryContainerTablet: {
+    padding: 28,
+    borderRadius: 20,
+    marginBottom: 32,
   },
   summarySection: {
     marginBottom: 20,
@@ -553,26 +719,34 @@ const styles = StyleSheet.create({
     color: Colors.accent,
     marginBottom: 12,
   },
+  summarySubtitleTablet: {
+    fontSize: 16,
+    marginBottom: 16,
+  },
   mainPointItem: {
     flexDirection: 'row',
-    marginBottom: 8,
-  },
-  mainPointBullet: {
-    fontSize: 16,
-    color: Colors.primary,
-    marginRight: 10,
-    marginTop: 2,
+    marginBottom: 10,
   },
   mainPointText: {
     flex: 1,
     fontSize: 15,
     color: Colors.textPrimary,
     lineHeight: 22,
+    marginLeft: 10,
+  },
+  mainPointTextTablet: {
+    fontSize: 17,
+    lineHeight: 26,
+    marginLeft: 12,
   },
   detailedSummaryText: {
     fontSize: 15,
     color: Colors.textSecondary,
     lineHeight: 24,
+  },
+  detailedSummaryTextTablet: {
+    fontSize: 17,
+    lineHeight: 28,
   },
   keywordsContainer: {
     flexDirection: 'row',
@@ -585,14 +759,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 16,
   },
+  keywordTagTablet: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+  },
   keywordText: {
     fontSize: 13,
     color: Colors.primary,
   },
+  keywordTextTablet: {
+    fontSize: 15,
+  },
   quizzesContainer: {
     marginBottom: 24,
   },
+  quizzesContainerTablet: {
+    marginBottom: 32,
+  },
   quizItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Colors.backgroundSecondary,
     borderRadius: 12,
     padding: 16,
@@ -600,15 +787,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  quizItemTablet: {
+    padding: 20,
+    borderRadius: 16,
+    marginBottom: 16,
+  },
+  quizContent: {
+    flex: 1,
+  },
   quizTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
     marginBottom: 4,
   },
+  quizTitleTablet: {
+    fontSize: 18,
+    marginBottom: 6,
+  },
   quizInfo: {
     fontSize: 13,
     color: Colors.textSecondary,
+  },
+  quizInfoTablet: {
+    fontSize: 15,
   },
   errorText: {
     color: Colors.error,
