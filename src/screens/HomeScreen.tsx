@@ -87,7 +87,6 @@ const HomeScreen: React.FC = () => {
         <View>
           <View style={styles.greetingRow}>
             <Text style={[styles.greeting, isTablet && styles.greetingTablet]}>Merhaba!</Text>
-            <Ionicons name="hand-right" size={isTablet ? 22 : 18} color={Colors.accent} style={styles.waveIcon} />
           </View>
           <Text style={[styles.title, isTablet && styles.titleTablet]}>Sesli Notların</Text>
         </View>
