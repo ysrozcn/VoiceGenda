@@ -1,5 +1,22 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { initializeAuth, getAuth, Auth } from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// Firebase v9+ için React Native persistence
+// getReactNativePersistence Firebase v10+ ile geldi
+let getReactNativePersistence: any;
+try {
+  // Önce react-native path'inden dene
+  getReactNativePersistence = require('firebase/auth/react-native').getReactNativePersistence;
+} catch {
+  try {
+    // Alternatif: direkt auth'dan dene (Firebase v12+)
+    getReactNativePersistence = require('firebase/auth').getReactNativePersistence;
+  } catch {
+    console.warn('getReactNativePersistence bulunamadı - persistence olmadan devam edilecek');
+    getReactNativePersistence = null;
+  }
+}
 
 // Firebase configuration - .env dosyasından oku
 const firebaseConfig = {
@@ -37,19 +54,36 @@ try {
   app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 }
 
-// Auth başlatma
-// Not: Expo Go'da getReactNativePersistence kullanılamıyor
-// Production build'de veya development build'de düzgün çalışır
+// Auth başlatma - AsyncStorage persistence ile
+// Bu sayede kullanıcı giriş yaptıktan sonra uygulama kapanıp açılsa bile giriş durumu korunur
 let auth: Auth;
 try {
-  auth = initializeAuth(app);
+  // getReactNativePersistence varsa persistence ile başlat
+  if (getReactNativePersistence) {
+    auth = initializeAuth(app, {
+      persistence: getReactNativePersistence(AsyncStorage),
+    });
+    console.log('✅ Firebase Auth başlatıldı - AsyncStorage persistence aktif');
+  } else {
+    // Fallback: persistence olmadan başlat
+    auth = initializeAuth(app);
+    console.warn('⚠️ Firebase Auth persistence olmadan başlatıldı (getReactNativePersistence bulunamadı)');
+  }
 } catch (error: any) {
   // Auth zaten başlatılmışsa mevcut instance'ı al
   if (error.code === 'auth/already-initialized') {
     auth = getAuth(app);
+    console.log('✅ Firebase Auth zaten başlatılmış - mevcut instance kullanılıyor');
   } else {
     console.error('Auth initialization error:', error);
-    auth = getAuth(app);
+    // Fallback: persistence olmadan başlat
+    try {
+      auth = getAuth(app);
+    } catch (fallbackError) {
+      // Son çare: persistence olmadan initialize et
+      auth = initializeAuth(app);
+      console.warn('⚠️ Firebase Auth persistence olmadan başlatıldı (fallback)');
+    }
   }
 }
 

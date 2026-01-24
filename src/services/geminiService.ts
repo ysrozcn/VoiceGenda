@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { NoteSummary, QuizQuestion, MindMap, MindMapNode, MindMapEdge } from '../types';
 
 const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
@@ -20,13 +20,22 @@ interface GeminiResponse {
 // Ses dosyasını base64'e çevir
 const audioToBase64 = async (audioUri: string): Promise<string> => {
   try {
+    // expo-file-system v19 legacy API kullanımı
+    // EncodingType.Base64 yerine string olarak 'base64' kullan
     const base64 = await FileSystem.readAsStringAsync(audioUri, {
-      encoding: FileSystem.EncodingType.Base64,
+      encoding: (FileSystem as any).EncodingType?.Base64 || 'base64',
     });
     return base64;
   } catch (error) {
     console.error('Ses dosyası base64\'e çevrilirken hata:', error);
-    throw error;
+    // Fallback: direkt base64 string kullan
+    try {
+      const base64 = await (FileSystem as any).readAsStringAsync(audioUri, 'base64');
+      return base64;
+    } catch (fallbackError) {
+      console.error('Base64 fallback hatası:', fallbackError);
+      throw error;
+    }
   }
 };
 

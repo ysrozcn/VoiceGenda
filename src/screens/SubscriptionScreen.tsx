@@ -421,7 +421,6 @@ const SubscriptionScreen: React.FC = () => {
             { icon: 'sparkles', text: 'Sınırsız AI özetleri' },
             { icon: 'school', text: 'Sınırsız quiz oluşturma' },
             { icon: 'map', text: 'Gelişmiş mind map özellikleri' },
-            { icon: 'headset', text: 'Öncelikli destek' },
             { icon: 'shield-checkmark', text: 'Reklamsız deneyim' },
           ].map((feature, index) => (
             <View key={index} style={styles.featureItem}>
