@@ -2,7 +2,7 @@
   "expo": {
     "name": "VoiceBook",
     "slug": "voicebook",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "splash": {
@@ -12,16 +12,19 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.voicebook.app",
+      "buildNumber": "3",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Ses kaydı yapabilmek için mikrofon erişimi gereklidir.",
-        "NSDocumentsFolderUsageDescription": "Ses dosyalarını yükleyebilmek için dosya erişimi gereklidir."
+        "NSDocumentsFolderUsageDescription": "Ses dosyalarını yükleyebilmek için dosya erişimi gereklidir.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ],
       "package": "com.voicebook.app"
     },
@@ -37,7 +40,28 @@
         {
           "iCloudContainerEnvironment": "Production"
         }
-      ]
-    ]
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static",
+            "deploymentTarget": "15.1",
+            "cocoapods": {
+              "useFrameworks": "static"
+            }
+          },
+          "android": {
+            "minSdkVersion": 23
+          }
+        }
+      ],
+      "react-native-iap"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0731a2e2-a552-46af-a042-ca4c59a8631c"
+      }
+    }
   }
 }

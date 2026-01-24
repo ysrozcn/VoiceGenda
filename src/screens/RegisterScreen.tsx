@@ -114,7 +114,7 @@ const RegisterScreen: React.FC = () => {
             </TouchableOpacity>
             <Text style={[styles.title, isTablet && styles.titleTablet]}>Hesap Oluştur</Text>
             <Text style={[styles.subtitle, isTablet && styles.subtitleTablet]}>
-              VoiceBook'a hoş geldiniz
+              VoiceGenda'ya hoş geldiniz
             </Text>
           </View>
 

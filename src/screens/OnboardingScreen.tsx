@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Dimensions,
   Alert,
+  Image,
 } from 'react-native';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
@@ -27,7 +28,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
   const steps = [
     {
       icon: '🎙️',
-      title: 'VoiceBook\'a Hoş Geldiniz',
+      title: 'VoiceGenda\'ya Hoş Geldiniz',
       description:
         'Sesli notlarınızı organize edin, AI ile özetleyin ve ders notlarınızdan quiz oluşturun.',
     },
@@ -118,9 +119,19 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
 
       {/* Content */}
       <View style={styles.content}>
-        <View style={styles.iconContainer}>
-          <Text style={styles.icon}>{currentStepData.icon}</Text>
-        </View>
+        {currentStep === 0 ? (
+          <View style={styles.mascotContainer}>
+            <Image 
+              source={require('../assets/images/mascot.png')} 
+              style={styles.mascotImage}
+              resizeMode="contain"
+            />
+          </View>
+        ) : (
+          <View style={styles.iconContainer}>
+            <Text style={styles.icon}>{currentStepData.icon}</Text>
+          </View>
+        )}
 
         <Text style={styles.title}>{currentStepData.title}</Text>
         <Text style={styles.description}>{currentStepData.description}</Text>
@@ -200,6 +211,17 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  mascotContainer: {
+    width: 180,
+    height: 180,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  mascotImage: {
+    width: '100%',
+    height: '100%',
   },
   iconContainer: {
     width: 140,

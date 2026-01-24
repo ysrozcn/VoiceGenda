@@ -1,0 +1,928 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  useWindowDimensions,
+  Image,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
+import { Colors } from '../constants/colors';
+import { useAuth } from '../context/AuthContext';
+
+// SubscriptionProduct type'ı (IAP servisinden bağımsız)
+export interface SubscriptionProduct {
+  productId: string;
+  title: string;
+  description: string;
+  price: string;
+  currency: string;
+  localizedPrice: string;
+  subscriptionPeriodUnitIOS?: string;
+  freeTrialPeriod?: string;
+}
+
+// IAP servisini lazy load yap (Expo Go'da hata vermemesi için)
+let iapService: any = null;
+
+const getIapService = () => {
+  if (iapService === null) {
+    try {
+      // Expo Go kontrolü
+      if (
+        Constants.executionEnvironment === 'storeClient' ||
+        Constants.appOwnership === 'expo'
+      ) {
+        return null; // Expo Go'da IAP servisi yok
+      }
+      
+      // IAP servisini yükle
+      const iapModule = require('../services/iapService');
+      iapService = iapModule.iapService;
+      return iapService;
+    } catch (e: any) {
+      console.log('IAP servisi yüklenemedi (Expo Go olabilir):', e?.message);
+      return null;
+    }
+  }
+  return iapService;
+};
+
+// Expo Go'da mock data (görsel test için)
+const MOCK_PRODUCTS: SubscriptionProduct[] = [
+  {
+    productId: 'com.voicebook.app.monthly',
+    title: 'Aylık Premium',
+    description: 'Aylık premium abonelik',
+    price: '99.99',
+    currency: 'TRY',
+    localizedPrice: '₺99,99',
+    subscriptionPeriodUnitIOS: undefined,
+    freeTrialPeriod: undefined,
+  },
+  {
+    productId: 'com.voicebook.app.yearly',
+    title: 'Yıllık Premium',
+    description: 'Yıllık premium abonelik',
+    price: '799.99',
+    currency: 'TRY',
+    localizedPrice: '₺799,99',
+    subscriptionPeriodUnitIOS: undefined,
+    freeTrialPeriod: undefined,
+  },
+];
+
+// Expo Go'da mı kontrolü - birden fazla yöntemle kontrol et
+const isExpoGo = (): boolean => {
+  try {
+    // Method 1: Constants.executionEnvironment
+    if (Constants.executionEnvironment === 'storeClient') {
+      return true;
+    }
+    
+    // Method 2: Constants.appOwnership kontrolü
+    if (Constants.appOwnership === 'expo') {
+      return true;
+    }
+    
+    // Method 3: IAP modülünü test et - direkt require dene
+    try {
+      // Modülü yüklemeyi dene
+      require('react-native-iap');
+      // Başarılıysa Expo Go değil (native modül yüklenebiliyor)
+      return false;
+    } catch (e: any) {
+      // Modül yüklenemezse Expo Go'da olabiliriz
+      // NitroModules hatası veya modül bulunamadı hatası
+      if (
+        e?.message?.includes('NitroModules') ||
+        e?.message?.includes('not supported') ||
+        e?.message?.includes('Cannot find module')
+      ) {
+        return true;
+      }
+      // Diğer hatalar için de güvenli tarafta kal
+      return true;
+    }
+    
+    return false; // Varsayılan: Expo Go değil
+  } catch (e) {
+    // Hata durumunda güvenli tarafta kal (Expo Go varsay)
+    console.log('Expo Go kontrolü hatası, Expo Go varsayılıyor:', e);
+    return true;
+  }
+};
+
+const SubscriptionScreen: React.FC = () => {
+  const { user } = useAuth();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+  
+  const [products, setProducts] = useState<SubscriptionProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [purchasing, setPurchasing] = useState<string | null>(null);
+  const [isPremium, setIsPremium] = useState(false);
+
+  useEffect(() => {
+    loadSubscriptions();
+    checkPremiumStatus();
+
+    // Purchase event handler'ları ayarla (sadece IAP servisi varsa)
+    const service = getIapService();
+    if (service) {
+      service.onPurchaseSuccess = handlePurchaseSuccess;
+      service.onPurchaseError = handlePurchaseError;
+    }
+
+    return () => {
+      const service = getIapService();
+      if (service) {
+        service.onPurchaseSuccess = undefined;
+        service.onPurchaseError = undefined;
+      }
+    };
+  }, []);
+
+  const loadSubscriptions = async () => {
+    try {
+      setLoading(true);
+      
+      // Expo Go kontrolü
+      const isExpo = isExpoGo();
+      
+      // Expo Go'da mock data göster (görsel test için)
+      if (isExpo) {
+        console.log('✅ Expo Go modunda - Mock subscription data gösteriliyor');
+        setProducts(MOCK_PRODUCTS);
+        setLoading(false);
+        return;
+      }
+      
+      // Production/Development build'de gerçek IAP servisi
+      const service = getIapService();
+      if (!service) {
+        // IAP servisi yoksa (sadece Expo Go'da olur) mock data göster
+        console.log('⚠️ IAP servisi kullanılamıyor - Mock data gösteriliyor');
+        setProducts(MOCK_PRODUCTS);
+        return;
+      }
+      
+      // Production build'de gerçek IAP servisi çalışıyor
+      console.log('✅ Production build - Gerçek IAP servisi kullanılıyor');
+      await service.initialize();
+      const availableProducts = await service.getAvailableSubscriptions();
+      setProducts(availableProducts);
+    } catch (error: any) {
+      console.error('Subscription yükleme hatası:', error);
+      
+      // Herhangi bir hata durumunda mock data göster (güvenli fallback)
+      const errorMessage = error?.message || '';
+      if (
+        errorMessage.includes('NitroModules') || 
+        errorMessage.includes('Expo Go') ||
+        errorMessage.includes('not supported')
+      ) {
+        console.log('⚠️ IAP servisi kullanılamıyor - Mock data gösteriliyor');
+        setProducts(MOCK_PRODUCTS);
+      } else {
+        // Diğer hatalar için de mock data göster (kullanıcı deneyimi için)
+        console.log('⚠️ Hata nedeniyle mock data gösteriliyor');
+        setProducts(MOCK_PRODUCTS);
+        // Alert gösterme - sessizce devam et
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const checkPremiumStatus = async () => {
+    try {
+      // Expo Go kontrolü
+      const isExpo = isExpoGo();
+      
+      // Expo Go'da premium değil göster
+      if (isExpo) {
+        setIsPremium(false);
+        return;
+      }
+      
+      const service = getIapService();
+      if (!service) {
+        setIsPremium(false);
+        return;
+      }
+      
+      const premium = await service.isPremiumUser();
+      setIsPremium(premium);
+    } catch (error) {
+      console.error('Premium durum kontrol hatası:', error);
+      // Hata durumunda premium değil göster
+      setIsPremium(false);
+    }
+  };
+
+  const handlePurchase = async (productId: string) => {
+    try {
+      setPurchasing(productId);
+      
+      // Expo Go kontrolü
+      const isExpo = isExpoGo();
+      
+      // Expo Go'da satın alma simülasyonu (görsel test için)
+      if (isExpo) {
+        // 2 saniye bekle (loading animasyonu için)
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        Alert.alert(
+          'Test Modu',
+          'Expo Go\'da satın alma işlemi simüle edildi. Gerçek satın alma için development veya production build gerekli.',
+          [{ text: 'Tamam' }]
+        );
+        setPurchasing(null);
+        return;
+      }
+      
+      const service = getIapService();
+      if (!service) {
+        throw new Error('IAP servisi kullanılamıyor');
+      }
+      
+      await service.purchaseSubscription(productId);
+    } catch (error: any) {
+      setPurchasing(null);
+      
+      if (error?.message?.includes('iptal')) {
+        // Kullanıcı iptal etti, sessizce devam et
+        return;
+      }
+      
+      Alert.alert('Hata', error?.message || 'Satın alma işlemi başarısız oldu.');
+    }
+  };
+
+  const handlePurchaseSuccess = async (result: any) => {
+    setPurchasing(null);
+    await checkPremiumStatus();
+    
+    Alert.alert(
+      'Başarılı! 🎉',
+      'Premium aboneliğiniz aktif edildi. Tüm özelliklere erişebilirsiniz.',
+      [{ text: 'Harika!' }]
+    );
+  };
+
+  const handlePurchaseError = (error: Error) => {
+    setPurchasing(null);
+    Alert.alert('Hata', error.message || 'Satın alma işlemi başarısız oldu.');
+  };
+
+  const handleRestore = async () => {
+    try {
+      setLoading(true);
+      
+      // Expo Go kontrolü
+      const isExpo = isExpoGo();
+      
+      // Expo Go'da restore simülasyonu
+      if (isExpo) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        Alert.alert(
+          'Test Modu',
+          'Expo Go\'da geri yükleme simüle edildi. Gerçek geri yükleme için development veya production build gerekli.',
+          [{ text: 'Tamam' }]
+        );
+        setLoading(false);
+        return;
+      }
+      
+      const service = getIapService();
+      if (!service) {
+        throw new Error('IAP servisi kullanılamıyor');
+      }
+      
+      await service.restorePurchases();
+      await checkPremiumStatus();
+      
+      if (isPremium) {
+        Alert.alert('Başarılı', 'Aboneliğiniz geri yüklendi.');
+      } else {
+        Alert.alert('Bilgi', 'Geri yüklenecek abonelik bulunamadı.');
+      }
+    } catch (error: any) {
+      Alert.alert('Hata', error?.message || 'Abonelik geri yüklenirken bir hata oluştu.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getPlanType = (productId: string): 'monthly' | 'yearly' => {
+    return productId.includes('monthly') ? 'monthly' : 'yearly';
+  };
+
+  const getPlanName = (type: 'monthly' | 'yearly'): string => {
+    return type === 'monthly' ? 'Aylık' : 'Yıllık';
+  };
+
+  const getSavings = (): number => {
+    const monthly = products.find((p) => getPlanType(p.productId) === 'monthly');
+    const yearly = products.find((p) => getPlanType(p.productId) === 'yearly');
+    
+    if (!monthly || !yearly) return 0;
+    
+    const monthlyPrice = parseFloat(monthly.price);
+    const yearlyPrice = parseFloat(yearly.price);
+    const monthlyYearlyTotal = monthlyPrice * 12;
+    
+    if (monthlyYearlyTotal > yearlyPrice) {
+      return Math.round(((monthlyYearlyTotal - yearlyPrice) / monthlyYearlyTotal) * 100);
+    }
+    
+    return 0;
+  };
+
+  if (loading && products.length === 0) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+        <Text style={styles.loadingText}>Planlar yükleniyor...</Text>
+      </View>
+    );
+  }
+
+  if (isPremium) {
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
+      >
+        <View style={[styles.premiumCard, isTablet && styles.premiumCardTablet]}>
+          <View style={styles.premiumMascotContainer}>
+            <Image 
+              source={require('../assets/images/mascot.png')} 
+              style={styles.premiumMascotImage}
+              resizeMode="contain"
+            />
+          </View>
+          <View style={styles.premiumIconContainer}>
+            <Ionicons name="diamond" size={64} color={Colors.accent} />
+          </View>
+          <Text style={[styles.premiumTitle, isTablet && styles.premiumTitleTablet]}>
+            Premium Üyesiniz! 🎉
+          </Text>
+          <Text style={[styles.premiumDescription, isTablet && styles.premiumDescriptionTablet]}>
+            Tüm premium özelliklere erişiminiz var. Keyifli kullanımlar!
+          </Text>
+          <TouchableOpacity style={styles.restoreButton} onPress={handleRestore}>
+            <Text style={styles.restoreButtonText}>Aboneliği Yenile</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  const savings = getSavings();
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Header with Mascot */}
+      <View style={styles.header}>
+        <View style={styles.mascotContainer}>
+          <Image 
+            source={require('../assets/images/mascot.png')} 
+            style={styles.mascotImage}
+            resizeMode="contain"
+          />
+        </View>
+        <Text style={[styles.title, isTablet && styles.titleTablet]}>Premium'a Geç</Text>
+        <Text style={[styles.subtitle, isTablet && styles.subtitleTablet]}>
+          Sınırsız özellikler, sınırsız notlar
+        </Text>
+      </View>
+
+      {/* Features */}
+      <View style={[styles.featuresCard, isTablet && styles.featuresCardTablet]}>
+        <View style={styles.featuresHeader}>
+          <Ionicons name="sparkles" size={28} color={Colors.accent} />
+          <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>
+            Premium Özellikler
+          </Text>
+        </View>
+        <View style={styles.featuresGrid}>
+          {[
+            { icon: 'mic', text: 'Sınırsız ses kaydı' },
+            { icon: 'sparkles', text: 'Sınırsız AI özetleri' },
+            { icon: 'school', text: 'Sınırsız quiz oluşturma' },
+            { icon: 'map', text: 'Gelişmiş mind map özellikleri' },
+            { icon: 'headset', text: 'Öncelikli destek' },
+            { icon: 'shield-checkmark', text: 'Reklamsız deneyim' },
+          ].map((feature, index) => (
+            <View key={index} style={styles.featureItem}>
+              <View style={styles.featureIconContainer}>
+                <Ionicons name={feature.icon as any} size={20} color={Colors.accent} />
+              </View>
+              <Text style={[styles.featureText, isTablet && styles.featureTextTablet]}>
+                {feature.text}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* Plans */}
+      {products.length > 0 && (
+        <View style={styles.plansContainer}>
+          {savings > 0 && (
+            <View style={styles.savingsBadge}>
+              <Text style={styles.savingsText}>
+                Yıllık planda %{savings} tasarruf edin!
+              </Text>
+            </View>
+          )}
+
+          {products.map((product) => {
+            const planType = getPlanType(product.productId);
+            const isYearly = planType === 'yearly';
+            const isPurchasing = purchasing === product.productId;
+            const planImage = isYearly 
+              ? require('../assets/images/yearly.png')
+              : require('../assets/images/monthly.png');
+
+            return (
+              <TouchableOpacity
+                key={product.productId}
+                style={[
+                  styles.planCard,
+                  isTablet && styles.planCardTablet,
+                  isYearly && styles.planCardFeatured,
+                ]}
+                onPress={() => handlePurchase(product.productId)}
+                disabled={isPurchasing}
+                activeOpacity={0.8}
+              >
+                {isYearly && savings > 0 && (
+                  <View style={styles.popularBadge}>
+                    <Ionicons name="star" size={12} color={Colors.textPrimary} />
+                    <Text style={styles.popularBadgeText}>%{savings} Tasarruf</Text>
+                  </View>
+                )}
+
+                {/* Plan Image */}
+                <View style={styles.planImageContainer}>
+                  <Image 
+                    source={planImage} 
+                    style={styles.planImage}
+                    resizeMode="contain"
+                  />
+                </View>
+
+                <View style={styles.planHeader}>
+                  <Text style={[styles.planName, isTablet && styles.planNameTablet]}>
+                    {getPlanName(planType)} Plan
+                  </Text>
+                  <View style={styles.priceContainer}>
+                    <Text style={[styles.price, isTablet && styles.priceTablet]}>
+                      {product.localizedPrice}
+                    </Text>
+                    <Text style={[styles.pricePeriod, isTablet && styles.pricePeriodTablet]}>
+                      /{planType === 'monthly' ? 'ay' : 'yıl'}
+                    </Text>
+                  </View>
+                </View>
+
+                {product.freeTrialPeriod && (
+                  <View style={styles.trialBadge}>
+                    <Ionicons name="gift-outline" size={16} color={Colors.success} />
+                    <Text style={styles.trialText}>
+                      {product.freeTrialPeriod} ücretsiz deneme
+                    </Text>
+                  </View>
+                )}
+
+                <TouchableOpacity
+                  style={[
+                    styles.purchaseButton,
+                    isPurchasing && styles.purchaseButtonDisabled,
+                    isYearly && styles.purchaseButtonFeatured,
+                  ]}
+                  disabled={isPurchasing}
+                  onPress={() => handlePurchase(product.productId)}
+                >
+                  {isPurchasing ? (
+                    <ActivityIndicator size="small" color={Colors.textPrimary} />
+                  ) : (
+                    <>
+                      <Text
+                        style={[
+                          styles.purchaseButtonText,
+                          isYearly && styles.purchaseButtonTextFeatured,
+                        ]}
+                      >
+                        {isYearly ? 'Yıllık Planı Seç' : 'Aylık Planı Seç'}
+                      </Text>
+                      <Ionicons 
+                        name="arrow-forward" 
+                        size={18} 
+                        color={Colors.textPrimary}
+                        style={styles.purchaseButtonIcon}
+                      />
+                    </>
+                  )}
+                </TouchableOpacity>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
+      {/* Restore Button */}
+      <TouchableOpacity style={styles.restoreButton} onPress={handleRestore}>
+        <Ionicons name="refresh-outline" size={16} color={Colors.textSecondary} />
+        <Text style={styles.restoreButtonText}>Satın Alımları Geri Yükle</Text>
+      </TouchableOpacity>
+
+      {/* Terms */}
+      <Text style={styles.termsText}>
+        Abonelik otomatik olarak yenilenir. İptal etmek için App Store veya Google Play
+        ayarlarından aboneliğinizi yönetebilirsiniz.
+      </Text>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  contentTablet: {
+    padding: 40,
+    maxWidth: 800,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: Colors.background,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: Colors.textSecondary,
+  },
+  header: {
+    marginBottom: 32,
+    alignItems: 'center',
+  },
+  mascotContainer: {
+    marginBottom: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mascotImage: {
+    width: 120,
+    height: 120,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  titleTablet: {
+    fontSize: 40,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: 20,
+  },
+  subtitleTablet: {
+    fontSize: 18,
+  },
+  featuresCard: {
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 24,
+    padding: 24,
+    marginBottom: 32,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  featuresCardTablet: {
+    padding: 32,
+    borderRadius: 28,
+  },
+  featuresHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    gap: 12,
+  },
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    flex: 1,
+  },
+  sectionTitleTablet: {
+    fontSize: 26,
+  },
+  featuresGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '48%',
+    gap: 10,
+  },
+  featureIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.accent + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  featureText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    flex: 1,
+    fontWeight: '500',
+  },
+  featureTextTablet: {
+    fontSize: 16,
+  },
+  plansContainer: {
+    marginBottom: 24,
+  },
+  savingsBadge: {
+    backgroundColor: Colors.success + '20',
+    borderWidth: 2,
+    borderColor: Colors.success,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  savingsText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.success,
+  },
+  planCard: {
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 24,
+    padding: 0,
+    marginBottom: 20,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    position: 'relative',
+    overflow: 'hidden',
+    shadowColor: Colors.primary,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  planCardTablet: {
+    borderRadius: 28,
+    marginBottom: 24,
+  },
+  planCardFeatured: {
+    borderColor: Colors.accent,
+    borderWidth: 3,
+    backgroundColor: Colors.backgroundSecondary,
+    shadowColor: Colors.accent,
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  planImageContainer: {
+    width: '100%',
+    height: 180,
+    backgroundColor: Colors.backgroundTertiary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    overflow: 'hidden',
+  },
+  planImage: {
+    width: '100%',
+    height: '100%',
+  },
+  popularBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: Colors.accent,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    zIndex: 10,
+    shadowColor: Colors.accent,
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  popularBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  planHeader: {
+    marginBottom: 12,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
+  planName: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
+    marginBottom: 8,
+  },
+  planNameTablet: {
+    fontSize: 28,
+  },
+  priceContainer: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  price: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: Colors.primary,
+  },
+  priceTablet: {
+    fontSize: 36,
+  },
+  pricePeriod: {
+    fontSize: 16,
+    color: Colors.textSecondary,
+    marginLeft: 4,
+  },
+  pricePeriodTablet: {
+    fontSize: 18,
+  },
+  trialBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.success + '15',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginHorizontal: 20,
+    marginBottom: 16,
+    gap: 8,
+  },
+  trialText: {
+    fontSize: 14,
+    color: Colors.success,
+    fontWeight: '600',
+  },
+  purchaseButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+    marginHorizontal: 20,
+    marginBottom: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    shadowColor: Colors.primary,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  purchaseButtonDisabled: {
+    opacity: 0.6,
+  },
+  purchaseButtonFeatured: {
+    backgroundColor: Colors.accent,
+    shadowColor: Colors.accent,
+    shadowOpacity: 0.4,
+  },
+  purchaseButtonText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    letterSpacing: 0.5,
+  },
+  purchaseButtonTextFeatured: {
+    color: Colors.textPrimary,
+  },
+  purchaseButtonIcon: {
+    marginLeft: 4,
+  },
+  premiumCard: {
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 28,
+    padding: 32,
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: Colors.accent,
+    marginTop: 40,
+    shadowColor: Colors.accent,
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  premiumCardTablet: {
+    padding: 48,
+    borderRadius: 32,
+  },
+  premiumMascotContainer: {
+    marginBottom: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  premiumMascotImage: {
+    width: 100,
+    height: 100,
+    opacity: 0.9,
+  },
+  premiumIconContainer: {
+    marginBottom: 24,
+  },
+  premiumTitle: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  premiumTitleTablet: {
+    fontSize: 36,
+  },
+  premiumDescription: {
+    fontSize: 16,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  premiumDescriptionTablet: {
+    fontSize: 18,
+  },
+  restoreButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+  },
+  restoreButtonText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    marginLeft: 8,
+  },
+  termsText: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginTop: 8,
+  },
+});
+
+export default SubscriptionScreen;

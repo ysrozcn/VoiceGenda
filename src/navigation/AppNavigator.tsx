@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+// @ts-ignore: Suppress error if type declarations for @expo/vector-icons are missing
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
+import LoadingScreen from '../components/LoadingScreen';
 import { RootStackParamList, MainTabParamList, AuthStackParamList } from './types';
 import { useAuth } from '../context/AuthContext';
 
@@ -18,6 +20,7 @@ import NoteDetailScreen from '../screens/NoteDetailScreen';
 import TopicNotesScreen from '../screens/TopicNotesScreen';
 import QuizScreen from '../screens/QuizScreen';
 import MindMapScreen from '../screens/MindMapScreen';
+import SubscriptionScreen from '../screens/SubscriptionScreen';
 
 // Auth Screens
 import LoginScreen from '../screens/LoginScreen';
@@ -172,16 +175,27 @@ const MainNavigator: React.FC = () => {
           animation: 'slide_from_right',
         }}
       />
+      <Stack.Screen
+        name="Subscription"
+        component={SubscriptionScreen}
+        options={{
+          headerShown: true,
+          headerTitle: 'Premium Abonelik',
+          headerStyle: {
+            backgroundColor: Colors.backgroundSecondary,
+          },
+          headerTintColor: Colors.textPrimary,
+          headerTitleStyle: {
+            fontWeight: '600',
+          },
+          animation: 'slide_from_right',
+        }}
+      />
     </Stack.Navigator>
   );
 };
 
-// Loading Screen
-const LoadingScreen: React.FC = () => (
-  <View style={styles.loadingContainer}>
-    <ActivityIndicator size="large" color={Colors.primary} />
-  </View>
-);
+// Loading Screen - Using the shared LoadingScreen component
 
 const AppNavigator: React.FC = () => {
   const { user, loading } = useAuth();
@@ -189,7 +203,7 @@ const AppNavigator: React.FC = () => {
   return (
     <NavigationContainer>
       {loading ? (
-        <LoadingScreen />
+        <LoadingScreen message="Yükleniyor..." />
       ) : user ? (
         <MainNavigator />
       ) : (
@@ -246,12 +260,6 @@ const styles = StyleSheet.create({
   },
   tabLabelFocused: {
     color: Colors.primary,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: Colors.background,
   },
 });
 

@@ -12,6 +12,7 @@ export type RootStackParamList = {
   TopicNotes: { topicId: string };
   Quiz: { quizId: string };
   MindMap: { noteId: string };
+  Subscription: undefined;
 };
 
 export type MainTabParamList = {

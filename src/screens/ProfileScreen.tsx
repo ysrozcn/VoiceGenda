@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,14 +10,66 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
+import { useNavigation } from '@react-navigation/native';
+
+// IAP servisini lazy load yap (Expo Go'da hata vermemesi için)
+const getIapService = () => {
+  try {
+    // Expo Go kontrolü
+    if (
+      Constants.executionEnvironment === 'storeClient' ||
+      Constants.appOwnership === 'expo'
+    ) {
+      return null; // Expo Go'da IAP servisi yok
+    }
+    
+    // IAP servisini yükle
+    const iapModule = require('../services/iapService');
+    return iapModule.iapService;
+  } catch (e: any) {
+    console.log('IAP servisi yüklenemedi (Expo Go olabilir):', e?.message);
+    return null;
+  }
+};
 
 const ProfileScreen: React.FC = () => {
   const { user, signOut, deleteAccount, loading } = useAuth();
+  const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isPremium, setIsPremium] = useState(false);
+  const [checkingPremium, setCheckingPremium] = useState(true);
+
+  useEffect(() => {
+    checkPremiumStatus();
+  }, []);
+
+  const checkPremiumStatus = async () => {
+    try {
+      setCheckingPremium(true);
+      const service = getIapService();
+      if (!service) {
+        // Expo Go'da premium değil göster
+        setIsPremium(false);
+        return;
+      }
+      const premium = await service.isPremiumUser();
+      setIsPremium(premium);
+    } catch (error) {
+      console.error('Premium durum kontrol hatası:', error);
+      setIsPremium(false);
+    } finally {
+      setCheckingPremium(false);
+    }
+  };
+
+  const handleUpgradePress = () => {
+    navigation.navigate('Subscription');
+  };
 
   const handleSignOut = async () => {
     Alert.alert(
@@ -118,7 +170,7 @@ const ProfileScreen: React.FC = () => {
           ) : (
             <View style={[styles.avatarPlaceholder, isTablet && styles.avatarPlaceholderTablet]}>
               <Text style={[styles.avatarText, isTablet && styles.avatarTextTablet]}>
-                {getInitials(user?.displayName)}
+                {getInitials(user?.displayName || '')}
               </Text>
             </View>
           )}
@@ -157,23 +209,44 @@ const ProfileScreen: React.FC = () => {
         )}
       </View>
 
-      {/* Subscription Card (Placeholder) */}
+      {/* Subscription Card */}
       <View style={[styles.card, isTablet && styles.cardTablet]}>
         <View style={styles.cardHeader}>
           <View style={styles.cardIconContainer}>
-            <Ionicons name="diamond-outline" size={24} color={Colors.accent} />
+            <Ionicons 
+              name={isPremium ? "diamond" : "diamond-outline"} 
+              size={24} 
+              color={isPremium ? Colors.accent : Colors.accent} 
+            />
           </View>
           <View style={styles.cardTitleContainer}>
             <Text style={[styles.cardTitle, isTablet && styles.cardTitleTablet]}>Abonelik</Text>
-            <Text style={[styles.cardSubtitle, isTablet && styles.cardSubtitleTablet]}>
-              Ücretsiz Plan
-            </Text>
+            {checkingPremium ? (
+              <Text style={[styles.cardSubtitle, isTablet && styles.cardSubtitleTablet]}>
+                Kontrol ediliyor...
+              </Text>
+            ) : (
+              <Text style={[styles.cardSubtitle, isTablet && styles.cardSubtitleTablet]}>
+                {isPremium ? 'Premium Plan' : 'Ücretsiz Plan'}
+              </Text>
+            )}
           </View>
         </View>
-        <TouchableOpacity style={styles.upgradeButton}>
-          <Text style={styles.upgradeButtonText}>Premium'a Yükselt</Text>
-          <Ionicons name="arrow-forward" size={16} color={Colors.primary} />
-        </TouchableOpacity>
+        {!isPremium && (
+          <TouchableOpacity 
+            style={styles.upgradeButton}
+            onPress={handleUpgradePress}
+          >
+            <Text style={styles.upgradeButtonText}>Premium'a Yükselt</Text>
+            <Ionicons name="arrow-forward" size={16} color={Colors.primary} />
+          </TouchableOpacity>
+        )}
+        {isPremium && (
+          <View style={styles.premiumBadge}>
+            <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
+            <Text style={styles.premiumBadgeText}>Aktif Premium Üyelik</Text>
+          </View>
+        )}
       </View>
 
       {/* Stats Card */}
@@ -272,7 +345,7 @@ const ProfileScreen: React.FC = () => {
       </View>
 
       {/* Version */}
-      <Text style={styles.version}>VoiceBook v1.0.0</Text>
+      <Text style={styles.version}>VoiceGenda v1.0.0</Text>
     </ScrollView>
   );
 };
@@ -511,6 +584,23 @@ const styles = StyleSheet.create({
   },
   deleteText: {
     color: Colors.error,
+  },
+  premiumBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.success + '20',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.success + '40',
+  },
+  premiumBadgeText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.success,
+    marginLeft: 8,
   },
   version: {
     fontSize: 12,

@@ -10,10 +10,12 @@ import {
   Modal,
   ScrollView,
   useWindowDimensions,
+  Platform,
+  Linking,
 } from 'react-native';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -80,15 +82,38 @@ const RecordScreen: React.FC = () => {
 
   const startRecording = async () => {
     try {
+      // Önce izin kontrolü yap
+      const { status } = await Audio.requestPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Mikrofon İzni Gerekli',
+          'Ses kaydı yapabilmek için mikrofon erişimine ihtiyacımız var. Lütfen ayarlardan izin verin.',
+          [
+            { text: 'İptal', style: 'cancel' },
+            { text: 'Ayarlara Git', onPress: () => {
+              // iOS için Settings'e yönlendirme
+              if (Platform.OS === 'ios') {
+                Linking.openURL('app-settings:');
+              }
+            }},
+          ]
+        );
+        return;
+      }
+
+      console.log('Audio modu ayarlanıyor...');
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: true,
         playsInSilentModeIOS: true,
+        staysActiveInBackground: false,
       });
 
+      console.log('Kayıt başlatılıyor...');
       const { recording } = await Audio.Recording.createAsync(
         Audio.RecordingOptionsPresets.HIGH_QUALITY
       );
 
+      console.log('Kayıt başarıyla başlatıldı');
       recordingRef.current = recording;
       setRecordingStatus('recording');
       setDuration(0);
@@ -96,9 +121,14 @@ const RecordScreen: React.FC = () => {
       timerRef.current = setInterval(() => {
         setDuration((prev) => prev + 1);
       }, 1000);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Kayıt başlatılırken hata:', error);
-      Alert.alert('Hata', 'Ses kaydı başlatılamadı. Lütfen mikrofon izinlerini kontrol edin.');
+      console.error('Hata detayı:', JSON.stringify(error, null, 2));
+      Alert.alert(
+        'Kayıt Hatası',
+        `Ses kaydı başlatılamadı: ${error?.message || 'Bilinmeyen hata'}\n\nLütfen mikrofon izinlerini kontrol edin ve tekrar deneyin.`,
+        [{ text: 'Tamam' }]
+      );
     }
   };
 
@@ -137,7 +167,12 @@ const RecordScreen: React.FC = () => {
         // iOS: Documents/ klasörü
         // Android: app-specific documents dizini
         const fileName = `recording_${Date.now()}.m4a`;
-        const newUri = FileSystem.documentDirectory + fileName;
+        // expo-file-system v19 legacy API kullanımı
+        const documentDir = (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
+        if (!documentDir) {
+          throw new Error('Document directory bulunamadı');
+        }
+        const newUri = documentDir + fileName;
         await FileSystem.copyAsync({ from: uri, to: newUri });
         setAudioUri(newUri);
         console.log('Ses dosyası kaydedildi:', newUri);
@@ -160,7 +195,12 @@ const RecordScreen: React.FC = () => {
         
         // Dosyayı kalıcı dizine kopyala
         const fileName = `imported_${Date.now()}_${asset.name}`;
-        const newUri = FileSystem.documentDirectory + fileName;
+        // expo-file-system v19 legacy API kullanımı
+        const documentDir = (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
+        if (!documentDir) {
+          throw new Error('Document directory bulunamadı');
+        }
+        const newUri = documentDir + fileName;
         await FileSystem.copyAsync({ from: asset.uri, to: newUri });
         
         setAudioUri(newUri);

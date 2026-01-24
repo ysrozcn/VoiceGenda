@@ -98,7 +98,7 @@ const LoginScreen: React.FC = () => {
             <View style={[styles.logoContainer, isTablet && styles.logoContainerTablet]}>
               <Ionicons name="mic" size={isTablet ? 48 : 40} color={Colors.primary} />
             </View>
-            <Text style={[styles.title, isTablet && styles.titleTablet]}>VoiceBook</Text>
+            <Text style={[styles.title, isTablet && styles.titleTablet]}>VoiceGenda</Text>
             <Text style={[styles.subtitle, isTablet && styles.subtitleTablet]}>
               Sesli notlarınızı yönetin
             </Text>

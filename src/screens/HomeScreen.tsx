@@ -8,6 +8,7 @@ import {
   FlatList,
   Dimensions,
   useWindowDimensions,
+  Image,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -117,8 +118,12 @@ const HomeScreen: React.FC = () => {
       {/* Notes List */}
       {state.notes.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconContainer}>
-            <Ionicons name="mic-outline" size={isTablet ? 80 : 64} color={Colors.primary} />
+          <View style={styles.emptyMascotContainer}>
+            <Image 
+              source={require('../assets/images/mascot.png')} 
+              style={styles.emptyMascotImage}
+              resizeMode="contain"
+            />
           </View>
           <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>Henüz not yok</Text>
           <Text style={[styles.emptyDescription, isTablet && styles.emptyDescriptionTablet]}>
@@ -334,14 +339,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 40,
   },
-  emptyIconContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: Colors.primary + '20',
+  emptyMascotContainer: {
+    width: 160,
+    height: 160,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 24,
+  },
+  emptyMascotImage: {
+    width: '100%',
+    height: '100%',
+    opacity: 0.8,
   },
   emptyTitle: {
     fontSize: 22,
