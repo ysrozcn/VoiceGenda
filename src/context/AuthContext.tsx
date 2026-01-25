@@ -25,8 +25,16 @@ try {
   // Dynamic import - Expo Go'da hata vermemesi için
   const googleSignIn = require('@react-native-google-signin/google-signin');
   GoogleSignin = googleSignIn.GoogleSignin;
+  
+  // iOS için iosClientId de gerekli (GoogleService-Info.plist'ten REVERSED_CLIENT_ID)
+  // Eğer GoogleService-Info.plist yoksa, environment variable'dan oku
+  const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '';
+  
   GoogleSignin.configure({
     webClientId: GOOGLE_WEB_CLIENT_ID,
+    // iOS için client ID (GoogleService-Info.plist'teki REVERSED_CLIENT_ID)
+    // Eğer boşsa, GoogleService-Info.plist dosyasından otomatik okunur
+    ...(Platform.OS === 'ios' && iosClientId ? { iosClientId } : {}),
   });
   isGoogleSignInAvailable = true;
 } catch (e) {
