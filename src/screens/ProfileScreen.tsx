@@ -10,62 +10,18 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
+import { usePremium } from '../context/PremiumContext';
 import { useNavigation } from '@react-navigation/native';
-
-// IAP servisini lazy load yap (Expo Go'da hata vermemesi için)
-const getIapService = () => {
-  try {
-    // Expo Go kontrolü
-    if (
-      Constants.executionEnvironment === 'storeClient' ||
-      Constants.appOwnership === 'expo'
-    ) {
-      return null; // Expo Go'da IAP servisi yok
-    }
-    
-    // IAP servisini yükle
-    const iapModule = require('../services/iapService');
-    return iapModule.iapService;
-  } catch (e: any) {
-    console.log('IAP servisi yüklenemedi (Expo Go olabilir):', e?.message);
-    return null;
-  }
-};
 
 const ProfileScreen: React.FC = () => {
   const { user, signOut, deleteAccount, loading } = useAuth();
+  const { isPremium, loading: checkingPremium } = usePremium();
   const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [isPremium, setIsPremium] = useState(false);
-  const [checkingPremium, setCheckingPremium] = useState(true);
-
-  useEffect(() => {
-    checkPremiumStatus();
-  }, []);
-
-  const checkPremiumStatus = async () => {
-    try {
-      setCheckingPremium(true);
-      const service = getIapService();
-      if (!service) {
-        // Expo Go'da premium değil göster
-        setIsPremium(false);
-        return;
-      }
-      const premium = await service.isPremiumUser();
-      setIsPremium(premium);
-    } catch (error) {
-      console.error('Premium durum kontrol hatası:', error);
-      setIsPremium(false);
-    } finally {
-      setCheckingPremium(false);
-    }
-  };
 
   const handleUpgradePress = () => {
     navigation.navigate('Subscription');

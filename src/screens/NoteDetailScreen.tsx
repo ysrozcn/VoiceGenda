@@ -21,6 +21,7 @@ const generateId = (): string => {
 };
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
+import { usePremium } from '../context/PremiumContext';
 import { formatDateTime, formatDuration, formatDurationLong } from '../utils/dateUtils';
 import { generateSummaryFromAudio, generateQuizFromNote, generateMindMapFromNote } from '../services/geminiService';
 import { RootStackParamList } from '../navigation/types';
@@ -37,6 +38,7 @@ const NoteDetailScreen: React.FC = () => {
   const isTablet = width >= 768;
 
   const { state, updateNote, deleteNote, addQuiz, getTopicById, getQuizzesByNote } = useApp();
+  const { isPremium, checkFeature, recordUsage } = usePremium();
   const note = state.notes.find((n) => n.id === noteId);
   const topic = note ? getTopicById(note.topicId) : undefined;
   const quizzes = note ? getQuizzesByNote(noteId) : [];
@@ -135,10 +137,19 @@ const NoteDetailScreen: React.FC = () => {
   };
 
   const handleGenerateSummary = async () => {
+    const { allowed, message } = await checkFeature('summaries');
+    if (!allowed) {
+      Alert.alert('Limit Aşıldı', message || 'Özet oluşturamazsınız.', [
+        { text: 'Tamam' },
+        { text: 'Premium\'a Geç', onPress: () => navigation.navigate('Subscription') },
+      ]);
+      return;
+    }
     setIsGeneratingSummary(true);
     try {
       const summary = await generateSummaryFromAudio(note.audioUri);
       await updateNote({ ...note, summary });
+      await recordUsage('summaries');
       Alert.alert('Başarılı', 'Özet oluşturuldu!');
     } catch (error) {
       console.error('Özet oluşturulurken hata:', error);
@@ -152,6 +163,15 @@ const NoteDetailScreen: React.FC = () => {
     const count = parseInt(questionCount, 10);
     if (isNaN(count) || count < 1 || count > 20) {
       Alert.alert('Hata', 'Lütfen 1-20 arasında bir soru sayısı girin.');
+      return;
+    }
+
+    const { allowed, message } = await checkFeature('quizzes', count);
+    if (!allowed) {
+      Alert.alert('Limit Aşıldı', message || 'Quiz oluşturamazsınız.', [
+        { text: 'Tamam' },
+        { text: 'Premium\'a Geç', onPress: () => navigation.navigate('Subscription') },
+      ]);
       return;
     }
 
@@ -175,6 +195,7 @@ const NoteDetailScreen: React.FC = () => {
       };
 
       await addQuiz(newQuiz);
+      await recordUsage('quizzes');
       Alert.alert('Başarılı', `${questions.length} soruluk quiz oluşturuldu!`);
       navigation.navigate('Quiz', { quizId: newQuiz.id });
     } catch (error) {
@@ -192,6 +213,15 @@ const NoteDetailScreen: React.FC = () => {
       return;
     }
 
+    const { allowed, message } = await checkFeature('mindMaps');
+    if (!allowed) {
+      Alert.alert('Limit Aşıldı', message || 'Mind map oluşturamazsınız.', [
+        { text: 'Tamam' },
+        { text: 'Premium\'a Geç', onPress: () => navigation.navigate('Subscription') },
+      ]);
+      return;
+    }
+
     setIsGeneratingMindMap(true);
     try {
       const mindMap = await generateMindMapFromNote(
@@ -202,6 +232,7 @@ const NoteDetailScreen: React.FC = () => {
       );
       
       await updateNote({ ...note, mindMap });
+      await recordUsage('mindMaps');
       Alert.alert('Başarılı', 'Beyin haritası oluşturuldu!', [
         {
           text: 'Görüntüle',
@@ -450,6 +481,7 @@ const NoteDetailScreen: React.FC = () => {
             <Text style={styles.modalTitle}>Quiz Oluştur</Text>
             <Text style={styles.modalDescription}>
               Kaç soru oluşturmak istiyorsunuz?
+              {!isPremium && ' (Ücretsiz: max 5 soru)'}
             </Text>
 
             <TextInput

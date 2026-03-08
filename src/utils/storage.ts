@@ -8,19 +8,40 @@ const STORAGE_KEYS = {
   ONBOARDING_COMPLETE: 'voicebook_onboarding_complete',
 };
 
+const getNotesKey = (userId?: string) =>
+  userId ? `${STORAGE_KEYS.NOTES}_${userId}` : STORAGE_KEYS.NOTES;
+const getTopicsKey = (userId?: string) =>
+  userId ? `${STORAGE_KEYS.TOPICS}_${userId}` : STORAGE_KEYS.TOPICS;
+const getQuizzesKey = (userId?: string) =>
+  userId ? `${STORAGE_KEYS.QUIZZES}_${userId}` : STORAGE_KEYS.QUIZZES;
+
 // Notes
-export const saveNotes = async (notes: VoiceNote[]): Promise<void> => {
+export const saveNotes = async (
+  notes: VoiceNote[],
+  userId?: string
+): Promise<void> => {
   try {
-    await AsyncStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+    await AsyncStorage.setItem(getNotesKey(userId), JSON.stringify(notes));
   } catch (error) {
     console.error('Notlar kaydedilirken hata:', error);
     throw error;
   }
 };
 
-export const loadNotes = async (): Promise<VoiceNote[]> => {
+export const loadNotes = async (userId?: string): Promise<VoiceNote[]> => {
   try {
-    const data = await AsyncStorage.getItem(STORAGE_KEYS.NOTES);
+    const key = getNotesKey(userId);
+    let data = await AsyncStorage.getItem(key);
+
+    // Geçiş: userId ile key yoksa eski key'den taşı
+    if (!data && userId) {
+      const legacyData = await AsyncStorage.getItem(STORAGE_KEYS.NOTES);
+      if (legacyData) {
+        await AsyncStorage.setItem(key, legacyData);
+        data = legacyData;
+      }
+    }
+
     if (data) {
       const notes = JSON.parse(data);
       return notes.map((note: any) => ({
@@ -40,18 +61,31 @@ export const loadNotes = async (): Promise<VoiceNote[]> => {
 };
 
 // Topics
-export const saveTopics = async (topics: Topic[]): Promise<void> => {
+export const saveTopics = async (
+  topics: Topic[],
+  userId?: string
+): Promise<void> => {
   try {
-    await AsyncStorage.setItem(STORAGE_KEYS.TOPICS, JSON.stringify(topics));
+    await AsyncStorage.setItem(getTopicsKey(userId), JSON.stringify(topics));
   } catch (error) {
     console.error('Başlıklar kaydedilirken hata:', error);
     throw error;
   }
 };
 
-export const loadTopics = async (): Promise<Topic[]> => {
+export const loadTopics = async (userId?: string): Promise<Topic[]> => {
   try {
-    const data = await AsyncStorage.getItem(STORAGE_KEYS.TOPICS);
+    const key = getTopicsKey(userId);
+    let data = await AsyncStorage.getItem(key);
+
+    if (!data && userId) {
+      const legacyData = await AsyncStorage.getItem(STORAGE_KEYS.TOPICS);
+      if (legacyData) {
+        await AsyncStorage.setItem(key, legacyData);
+        data = legacyData;
+      }
+    }
+
     if (data) {
       const topics = JSON.parse(data);
       return topics.map((topic: any) => ({
@@ -59,7 +93,6 @@ export const loadTopics = async (): Promise<Topic[]> => {
         createdAt: new Date(topic.createdAt),
       }));
     }
-    // Varsayılan başlıklar
     return getDefaultTopics();
   } catch (error) {
     console.error('Başlıklar yüklenirken hata:', error);
@@ -103,18 +136,31 @@ export const getDefaultTopics = (): Topic[] => [
 ];
 
 // Quizzes
-export const saveQuizzes = async (quizzes: Quiz[]): Promise<void> => {
+export const saveQuizzes = async (
+  quizzes: Quiz[],
+  userId?: string
+): Promise<void> => {
   try {
-    await AsyncStorage.setItem(STORAGE_KEYS.QUIZZES, JSON.stringify(quizzes));
+    await AsyncStorage.setItem(getQuizzesKey(userId), JSON.stringify(quizzes));
   } catch (error) {
     console.error('Quizler kaydedilirken hata:', error);
     throw error;
   }
 };
 
-export const loadQuizzes = async (): Promise<Quiz[]> => {
+export const loadQuizzes = async (userId?: string): Promise<Quiz[]> => {
   try {
-    const data = await AsyncStorage.getItem(STORAGE_KEYS.QUIZZES);
+    const key = getQuizzesKey(userId);
+    let data = await AsyncStorage.getItem(key);
+
+    if (!data && userId) {
+      const legacyData = await AsyncStorage.getItem(STORAGE_KEYS.QUIZZES);
+      if (legacyData) {
+        await AsyncStorage.setItem(key, legacyData);
+        data = legacyData;
+      }
+    }
+
     if (data) {
       const quizzes = JSON.parse(data);
       return quizzes.map((quiz: any) => ({

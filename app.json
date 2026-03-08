@@ -2,7 +2,7 @@
   "expo": {
     "name": "VoiceGenda",
     "slug": "voicebook",
-    "version": "1.0.3",
+    "version": "1.0.5",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -14,12 +14,24 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.voicebook.app",
-      "buildNumber": "3",
+      "buildNumber": "5",
       "icon": "./assets/icon.png",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Ses kaydı yapabilmek için mikrofon erişimi gereklidir.",
         "NSDocumentsFolderUsageDescription": "Ses dosyalarını yükleyebilmek için dosya erişimi gereklidir.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSExceptionDomains": {
+            "exp.direct": {
+              "NSIncludesSubdomains": true,
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            },
+            "localhost": {
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            }
+          }
+        }
       }
     },
     "android": {

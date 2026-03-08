@@ -12,6 +12,7 @@ import {
   deleteUser,
 } from 'firebase/auth';
 import { auth, GOOGLE_WEB_CLIENT_ID } from '../services/firebaseConfig';
+import { syncUserProfile } from '../services/userService';
 import { Platform, Alert } from 'react-native';
 
 // Apple Authentication import
@@ -61,11 +62,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Auth state listener
+  // Auth state listener - giriş yapınca Firestore'a email sync
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setUser(firebaseUser);
       setLoading(false);
+      if (firebaseUser?.uid) {
+        syncUserProfile(firebaseUser.uid, firebaseUser.email ?? undefined).catch(() => {});
+      }
     });
 
     return unsubscribe;

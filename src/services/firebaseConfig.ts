@@ -1,5 +1,6 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { initializeAuth, getAuth, Auth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Firebase v9+ için React Native persistence
@@ -87,7 +88,10 @@ try {
   }
 }
 
-export { app, auth };
+// Firestore
+const db = getFirestore(app);
+
+export { app, auth, db };
 
 // Google Sign-In için web client ID
 export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';

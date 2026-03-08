@@ -15,6 +15,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
+import { usePremium } from '../context/PremiumContext';
 import { groupNotesByDay, formatDate, formatTime, formatDuration } from '../utils/dateUtils';
 import { RootStackParamList } from '../navigation/types';
 
@@ -23,6 +24,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const { state, getTopicById } = useApp();
+  const { isPremium } = usePremium();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
@@ -114,6 +116,24 @@ const HomeScreen: React.FC = () => {
         </View>
       </View>
 
+      {/* Ücretsiz Plan Badge */}
+      {!isPremium && (
+        <TouchableOpacity
+          style={styles.premiumBanner}
+          onPress={() => navigation.navigate('Subscription')}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="diamond-outline" size={20} color={Colors.accent} />
+          <View style={styles.premiumBannerTextContainer}>
+            <Text style={styles.premiumBannerTitle}>Ücretsiz Plan</Text>
+            <Text style={styles.premiumBannerText}>
+              Ayda 1 özet, 1 mind map ve 5 soruluk quiz. Premium ile sınırsız erişim!
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
+        </TouchableOpacity>
+      )}
+
       {/* Notes List */}
       {state.notes.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -153,6 +173,33 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  premiumBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.accent + '15',
+    borderWidth: 1,
+    borderColor: Colors.accent + '40',
+    borderRadius: 16,
+    marginHorizontal: 20,
+    marginBottom: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  premiumBannerTextContainer: {
+    flex: 1,
+  },
+  premiumBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.accent,
+    marginBottom: 2,
+  },
+  premiumBannerText: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 16,
   },
   header: {
     flexDirection: 'row',

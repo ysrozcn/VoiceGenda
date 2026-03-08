@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, Text } from 'react-native';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { PremiumProvider } from './src/context/PremiumContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import LoadingScreen from './src/components/LoadingScreen';
@@ -65,8 +66,10 @@ export default function App() {
   return (
     <AuthProvider>
       <AppProvider>
-        <StatusBar style="light" />
-        <AppContent />
+        <PremiumProvider>
+          <StatusBar style="light" />
+          <AppContent />
+        </PremiumProvider>
       </AppProvider>
     </AuthProvider>
   );

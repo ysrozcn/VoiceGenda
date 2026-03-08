@@ -62,12 +62,15 @@ class IAPService {
       }
 
       // Bağlantıyı başlat
+      console.log('[IAP] initConnection başlatılıyor...');
       await RNIap.initConnection();
+      console.log('[IAP] initConnection tamamlandı');
       
       // Purchase güncellemelerini dinle
       this.setupPurchaseListeners();
       
       this.isInitialized = true;
+      console.log('[IAP] Servis başarıyla başlatıldı');
       return true;
     } catch (error: any) {
       console.error('IAP başlatma hatası:', error);
@@ -107,7 +110,22 @@ class IAPService {
     // Purchase hatalarını dinle
     this.purchaseErrorSubscription = RNIap.purchaseErrorListener(
       (error: any) => {
-        console.error('Purchase hatası:', error);
+        const isCancelled = error?.code === 'user-cancelled' || error?.message?.includes('cancelled');
+        if (!isCancelled) console.error('Purchase hatası:', error);
+        // "already-owned" = Cihazda eski Sandbox satın alımı var, hesap bazlı kontrol gerekli
+        if (error?.code === 'already-owned' || error?.message?.includes('already owned')) {
+          if (this.onPurchaseAlreadyOwned) {
+            this.onPurchaseAlreadyOwned();
+            return;
+          }
+        }
+        // "user-cancelled" = Kullanıcı iptal etti, hata gösterme
+        if (error?.code === 'user-cancelled' || error?.message?.includes('cancelled')) {
+          if (this.onPurchaseCancelled) {
+            this.onPurchaseCancelled();
+            return;
+          }
+        }
         if (this.onPurchaseError) {
           this.onPurchaseError(new Error(error.message || 'Bilinmeyen hata'));
         }
@@ -128,10 +146,9 @@ class IAPService {
         ? SUBSCRIPTION_IDS.ios 
         : SUBSCRIPTION_IDS.android;
 
-      console.log('🔍 App Store\'dan subscription ürünleri getiriliyor...');
-      console.log('📦 Product ID\'ler:', productIds);
-      console.log('📱 Platform:', Platform.OS);
-      console.log('📦 Bundle ID: com.voicebook.app');
+      console.log('[IAP] getAvailableSubscriptions başladı');
+      console.log('[IAP] Product ID\'ler:', JSON.stringify(productIds));
+      console.log('[IAP] Platform:', Platform.OS);
 
       // Expo SDK 54'te NitroModules ile fetchProducts kullanılmalı (getSubscriptions yok)
       if (!RNIap || typeof RNIap.fetchProducts !== 'function') {
@@ -142,33 +159,47 @@ class IAPService {
         throw new Error('react-native-iap modülü düzgün yüklenmemiş. Pod install yapıp uygulamayı yeniden build edin.');
       }
 
-      // Expo SDK 54'te NitroModules: fetchProducts kullan (getSubscriptions yerine)
-      console.log('🔄 fetchProducts çağrılıyor...');
-      console.log('Parametreler:', { skus: productIds, type: 'subs' });
-      
-      let products: any[];
+      // initConnection sonrası bağlantının oturması için kısa bekleme
+      console.log('[IAP] 1 saniye bekleniyor (bağlantı oturması için)...');
+      await new Promise((r) => setTimeout(r, 1000));
+      console.log('[IAP] Bekleme tamamlandı, fetchProducts çağrılıyor');
+
+      let products: any[] = [];
+
       try {
-        // Önce type: 'subs' ile dene
-        products = await RNIap.fetchProducts({ skus: productIds, type: 'subs' });
-        console.log('fetchProducts sonucu (type: subs):', products);
-      } catch (error: any) {
-        console.warn('type: subs ile hata, type olmadan deneniyor:', error);
-        // Type olmadan dene
+        console.log('[IAP] fetchProducts({ skus, type: "subs" }) çağrılıyor...');
+        const result = await RNIap.fetchProducts({ skus: productIds, type: 'subs' });
+        console.log('[IAP] fetchProducts yanıt aldı, result tipi:', typeof result, 'isArray:', Array.isArray(result));
+        if (result !== undefined && result !== null) {
+          console.log('[IAP] Raw result length:', Array.isArray(result) ? result.length : 'N/A');
+          console.log('[IAP] Raw result (ilk 500 char):', JSON.stringify(result).substring(0, 500));
+        }
+        products = Array.isArray(result) ? result : [];
+      } catch (err: any) {
+        console.warn('[IAP] type: subs ile hata:', err?.code, err?.message);
+        console.warn('[IAP] Full error:', JSON.stringify(err, Object.getOwnPropertyNames(err)));
         try {
-          products = await RNIap.fetchProducts({ skus: productIds });
-          console.log('fetchProducts sonucu (type yok):', products);
-        } catch (error2: any) {
-          console.error('fetchProducts hatası:', error2);
-          throw error2;
+          console.log('[IAP] type olmadan fetchProducts deneniyor...');
+          const result = await RNIap.fetchProducts({ skus: productIds });
+          products = Array.isArray(result) ? result : [];
+          console.log('[IAP] type olmadan başarılı, products:', products.length);
+        } catch (err2: any) {
+          console.error('[IAP] type olmadan da hata:', err2?.code, err2?.message);
+          throw err2;
         }
       }
-      
-      console.log(`✅ ${products.length} adet subscription ürünü bulundu`);
+
+      if (!products || !Array.isArray(products)) {
+        console.log('[IAP] products geçersiz, boş array kullanılıyor');
+        products = [];
+      }
+
+      console.log('[IAP] Sonuç:', products.length, 'adet subscription ürünü');
       if (products.length > 0) {
         console.log('Bulunan ürünler:', products.map((p: any) => ({
-          productId: p.productId,
+          productId: p.productId ?? p.productIdentifier ?? p.id,
           title: p.title,
-          price: p.localizedPrice || p.price
+          price: p.localizedPrice ?? p.displayPrice ?? p.price
         })));
       }
       
@@ -195,31 +226,35 @@ class IAPService {
         console.warn('- İlk kez test ediyorsanız, App Store Connect\'te subscription\'ların onaylanmasını bekleyin');
       } else {
         products.forEach((product: any, index: number) => {
-          console.log(`${index + 1}. ✅ ${product.productId}`);
+          const pid = product.productId ?? product.productIdentifier ?? product.id;
+          console.log(`${index + 1}. ✅ ${pid}`);
           console.log(`   Başlık: ${product.title}`);
-          console.log(`   Fiyat: ${product.localizedPrice || product.price}`);
+          console.log(`   Fiyat: ${product.localizedPrice ?? product.displayPrice ?? product.price}`);
           console.log(`   Açıklama: ${product.description?.substring(0, 50)}...`);
         });
       }
 
-      return products.map((product: any) => {
-        // react-native-iap v14+ için type casting
-        const subProduct = product as any;
-        return {
-          productId: product.productId,
-          title: product.title,
-          description: product.description,
-          price: subProduct.price || subProduct.localizedPrice || '0',
-          currency: subProduct.currency || '',
-          localizedPrice: subProduct.localizedPrice || subProduct.price || '0',
-          subscriptionPeriodUnitIOS: subProduct.subscriptionPeriodUnitIOS,
-          freeTrialPeriod: subProduct.freeTrialPeriod,
-        };
-      });
+      return products
+        .filter((p: any) => p && (p.productId || p.productIdentifier || p.id))
+        .map((product: any) => {
+          const subProduct = product as any;
+          const productId = subProduct.productId ?? subProduct.productIdentifier ?? subProduct.id ?? '';
+          const priceVal = subProduct.price ?? subProduct.localizedPrice ?? subProduct.displayPrice ?? '0';
+          const localizedVal = subProduct.localizedPrice ?? subProduct.displayPrice ?? subProduct.price ?? '0';
+          return {
+            productId,
+            title: subProduct.title ?? '',
+            description: subProduct.description ?? '',
+            price: String(priceVal),
+            currency: subProduct.currency ?? '',
+            localizedPrice: String(localizedVal),
+            subscriptionPeriodUnitIOS: subProduct.subscriptionPeriodUnitIOS,
+            freeTrialPeriod: subProduct.freeTrialPeriod,
+          };
+        });
     } catch (error: any) {
-      console.error('❌ Subscription ürünleri getirme hatası:', error);
-      console.error('Hata kodu:', error.code);
-      console.error('Hata mesajı:', error.message);
+      console.error('[IAP] Subscription getirme hatası:', error?.code, error?.message);
+      console.error('[IAP] Full error:', JSON.stringify(error, Object.getOwnPropertyNames(error)));
       
       // Daha açıklayıcı hata mesajları
       if (error.code === 'E_ITEM_UNAVAILABLE') {
@@ -275,8 +310,14 @@ class IAPService {
         await this.initialize();
       }
 
-      // Expo SDK 54'te NitroModules: requestPurchase kullan (requestSubscription yerine)
-      await RNIap.requestPurchase({ sku: productId });
+      // react-native-iap v14+: request objesi ve type: 'subs' gerekli
+      await RNIap.requestPurchase({
+        request: {
+          apple: { sku: productId },
+          google: { skus: [productId] },
+        },
+        type: 'subs',
+      });
     } catch (error: any) {
       console.error('Subscription satın alma hatası:', error);
       
@@ -362,6 +403,8 @@ class IAPService {
   // Event handler'lar
   onPurchaseSuccess?: (result: PurchaseResult) => void;
   onPurchaseError?: (error: Error) => void;
+  onPurchaseAlreadyOwned?: () => void;
+  onPurchaseCancelled?: () => void;
 }
 
 // Singleton instance

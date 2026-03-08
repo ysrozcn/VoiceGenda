@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
+import * as FileSystem from 'expo-file-system/legacy';
 import { VoiceNote, Topic, Quiz, AppState } from '../types';
 import {
   loadNotes,
@@ -8,6 +9,8 @@ import {
   loadQuizzes,
   saveQuizzes,
 } from '../utils/storage';
+import { useAuth } from './AuthContext';
+import { syncUserNoteIds } from '../services/userService';
 
 type AppAction =
   | { type: 'SET_LOADING'; payload: boolean }
@@ -103,46 +106,53 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const [state, dispatch] = useReducer(appReducer, initialState);
 
-  // Uygulama başladığında verileri yükle
+  // Kullanıcı değiştiğinde verileri yükle (hesap bazlı - sadece o hesaba ait veriler)
   useEffect(() => {
     const loadData = async () => {
       try {
+        if (!user) {
+          dispatch({ type: 'LOAD_DATA', payload: { notes: [], topics: [], quizzes: [] } });
+          return;
+        }
+        const userId = user.uid;
         const [notes, topics, quizzes] = await Promise.all([
-          loadNotes(),
-          loadTopics(),
-          loadQuizzes(),
+          loadNotes(userId),
+          loadTopics(userId),
+          loadQuizzes(userId),
         ]);
         dispatch({ type: 'LOAD_DATA', payload: { notes, topics, quizzes } });
+        // Mevcut not ID'lerini Firestore'a sync et
+        if (notes.length > 0) {
+          syncUserNoteIds(userId, notes.map((n) => n.id)).catch(() => {});
+        }
       } catch (error) {
         console.error('Veriler yüklenirken hata:', error);
         dispatch({ type: 'SET_LOADING', payload: false });
       }
     };
     loadData();
-  }, []);
+  }, [user?.uid]);
+
+  const userId = user?.uid;
 
   // Note işlemleri
   const addNote = async (note: VoiceNote) => {
     try {
-      // Önce yeni listeyi hesapla
       const newNotes = [note, ...state.notes];
-      
-      // State'i güncelle
       dispatch({ type: 'ADD_NOTE', payload: note });
-      
-      // Storage'a kaydet
-      await saveNotes(newNotes);
+      await saveNotes(newNotes, userId);
+      if (userId) syncUserNoteIds(userId, newNotes.map((n) => n.id)).catch(() => {});
       console.log('Not kaydedildi:', note.title);
-      
-      // Topic note count'u güncelle
+
       const topic = state.topics.find((t) => t.id === note.topicId);
       if (topic) {
         const updatedTopic = { ...topic, noteCount: topic.noteCount + 1 };
         const newTopics = state.topics.map((t) => (t.id === topic.id ? updatedTopic : t));
         dispatch({ type: 'UPDATE_TOPIC', payload: updatedTopic });
-        await saveTopics(newTopics);
+        await saveTopics(newTopics, userId);
       }
     } catch (error) {
       console.error('Not eklenirken hata:', error);
@@ -154,7 +164,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       const newNotes = state.notes.map((n) => (n.id === note.id ? note : n));
       dispatch({ type: 'UPDATE_NOTE', payload: note });
-      await saveNotes(newNotes);
+      await saveNotes(newNotes, userId);
+      if (userId) syncUserNoteIds(userId, newNotes.map((n) => n.id)).catch(() => {});
       console.log('Not güncellendi:', note.title);
     } catch (error) {
       console.error('Not güncellenirken hata:', error);
@@ -166,19 +177,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       const note = state.notes.find((n) => n.id === noteId);
       const newNotes = state.notes.filter((n) => n.id !== noteId);
-      
+
+      // Ses dosyasını cihazdan sil
+      if (note?.audioUri && typeof (FileSystem as any).deleteAsync === 'function') {
+        try {
+          await (FileSystem as any).deleteAsync(note.audioUri);
+        } catch (deleteErr) {
+          console.warn('Ses dosyası silinemedi:', note.audioUri, deleteErr);
+        }
+      }
+
       dispatch({ type: 'DELETE_NOTE', payload: noteId });
-      await saveNotes(newNotes);
+      await saveNotes(newNotes, userId);
+      if (userId) syncUserNoteIds(userId, newNotes.map((n) => n.id)).catch(() => {});
       console.log('Not silindi:', noteId);
-      
-      // Topic note count'u güncelle
+
       if (note) {
         const topic = state.topics.find((t) => t.id === note.topicId);
         if (topic && topic.noteCount > 0) {
           const updatedTopic = { ...topic, noteCount: topic.noteCount - 1 };
           const newTopics = state.topics.map((t) => (t.id === topic.id ? updatedTopic : t));
           dispatch({ type: 'UPDATE_TOPIC', payload: updatedTopic });
-          await saveTopics(newTopics);
+          await saveTopics(newTopics, userId);
         }
       }
     } catch (error) {
@@ -190,33 +210,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Topic işlemleri
   const addTopic = async (topic: Topic) => {
     dispatch({ type: 'ADD_TOPIC', payload: topic });
-    await saveTopics([...state.topics, topic]);
+    await saveTopics([...state.topics, topic], userId);
   };
 
   const updateTopic = async (topic: Topic) => {
     dispatch({ type: 'UPDATE_TOPIC', payload: topic });
-    await saveTopics(state.topics.map((t) => (t.id === topic.id ? topic : t)));
+    await saveTopics(state.topics.map((t) => (t.id === topic.id ? topic : t)), userId);
   };
 
   const deleteTopic = async (topicId: string) => {
     dispatch({ type: 'DELETE_TOPIC', payload: topicId });
-    await saveTopics(state.topics.filter((t) => t.id !== topicId));
-    // Bu topic'e ait notları 'general'e taşı
+    await saveTopics(state.topics.filter((t) => t.id !== topicId), userId);
     const updatedNotes = state.notes.map((note) =>
       note.topicId === topicId ? { ...note, topicId: 'general' } : note
     );
-    await saveNotes(updatedNotes);
+    await saveNotes(updatedNotes, userId);
+    if (userId) syncUserNoteIds(userId, updatedNotes.map((n) => n.id)).catch(() => {});
   };
 
   // Quiz işlemleri
   const addQuiz = async (quiz: Quiz) => {
     dispatch({ type: 'ADD_QUIZ', payload: quiz });
-    await saveQuizzes([quiz, ...state.quizzes]);
+    await saveQuizzes([quiz, ...state.quizzes], userId);
   };
 
   const deleteQuiz = async (quizId: string) => {
     dispatch({ type: 'DELETE_QUIZ', payload: quizId });
-    await saveQuizzes(state.quizzes.filter((q) => q.id !== quizId));
+    await saveQuizzes(state.quizzes.filter((q) => q.id !== quizId), userId);
   };
 
   // Yardımcı fonksiyonlar

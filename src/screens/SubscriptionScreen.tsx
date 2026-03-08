@@ -14,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
+import { usePremium } from '../context/PremiumContext';
+import { setUserPremium, getUserPremiumStatus } from '../services/premiumService';
 
 // SubscriptionProduct type'ı (IAP servisinden bağımsız)
 export interface SubscriptionProduct {
@@ -120,23 +122,24 @@ const isExpoGo = (): boolean => {
 
 const SubscriptionScreen: React.FC = () => {
   const { user } = useAuth();
+  const { isPremium, refreshPremium } = usePremium();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
   
   const [products, setProducts] = useState<SubscriptionProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
-  const [isPremium, setIsPremium] = useState(false);
 
   useEffect(() => {
     loadSubscriptions();
-    checkPremiumStatus();
 
     // Purchase event handler'ları ayarla (sadece IAP servisi varsa)
     const service = getIapService();
     if (service) {
       service.onPurchaseSuccess = handlePurchaseSuccess;
       service.onPurchaseError = handlePurchaseError;
+      service.onPurchaseAlreadyOwned = handlePurchaseAlreadyOwned;
+      service.onPurchaseCancelled = handlePurchaseCancelled;
     }
 
     return () => {
@@ -144,12 +147,15 @@ const SubscriptionScreen: React.FC = () => {
       if (service) {
         service.onPurchaseSuccess = undefined;
         service.onPurchaseError = undefined;
+        service.onPurchaseAlreadyOwned = undefined;
+        service.onPurchaseCancelled = undefined;
       }
     };
-  }, []);
+  }, [user?.uid]);
 
   const loadSubscriptions = async () => {
     try {
+      console.log('[IAP] SubscriptionScreen: loadSubscriptions başladı');
       setLoading(true);
       
       // Expo Go kontrolü
@@ -174,11 +180,14 @@ const SubscriptionScreen: React.FC = () => {
       
       // Production build'de gerçek IAP servisi çalışıyor
       console.log('✅ Production build - Gerçek IAP servisi kullanılıyor');
+      console.log('[IAP] SubscriptionScreen: IAP servisi initialize ediliyor');
       await service.initialize();
+      console.log('[IAP] SubscriptionScreen: getAvailableSubscriptions çağrılıyor');
       const availableProducts = await service.getAvailableSubscriptions();
+      console.log('[IAP] SubscriptionScreen:', availableProducts.length, 'ürün alındı, UI güncelleniyor');
       setProducts(availableProducts);
     } catch (error: any) {
-      console.error('Subscription yükleme hatası:', error);
+      console.error('[IAP] SubscriptionScreen: Hata:', error?.message);
       
       // Herhangi bir hata durumunda mock data göster (güvenli fallback)
       const errorMessage = error?.message || '';
@@ -197,32 +206,6 @@ const SubscriptionScreen: React.FC = () => {
       }
     } finally {
       setLoading(false);
-    }
-  };
-
-  const checkPremiumStatus = async () => {
-    try {
-      // Expo Go kontrolü
-      const isExpo = isExpoGo();
-      
-      // Expo Go'da premium değil göster
-      if (isExpo) {
-        setIsPremium(false);
-        return;
-      }
-      
-      const service = getIapService();
-      if (!service) {
-        setIsPremium(false);
-        return;
-      }
-      
-      const premium = await service.isPremiumUser();
-      setIsPremium(premium);
-    } catch (error) {
-      console.error('Premium durum kontrol hatası:', error);
-      // Hata durumunda premium değil göster
-      setIsPremium(false);
     }
   };
 
@@ -254,19 +237,26 @@ const SubscriptionScreen: React.FC = () => {
       await service.purchaseSubscription(productId);
     } catch (error: any) {
       setPurchasing(null);
-      
-      if (error?.message?.includes('iptal')) {
-        // Kullanıcı iptal etti, sessizce devam et
+      const msg = (error?.message || '').toLowerCase();
+      if (msg.includes('iptal') || msg.includes('cancelled') || error?.code === 'E_USER_CANCELLED') {
+        handlePurchaseCancelled();
         return;
       }
-      
       Alert.alert('Hata', error?.message || 'Satın alma işlemi başarısız oldu.');
     }
   };
 
   const handlePurchaseSuccess = async (result: any) => {
     setPurchasing(null);
-    await checkPremiumStatus();
+    // Hesap bazlı premium - Firestore'a kaydet
+    if (user?.uid) {
+      try {
+        await setUserPremium(user.uid);
+        await refreshPremium();
+      } catch (err) {
+        console.error('[IAP] Premium Firestore kaydı hatası:', err);
+      }
+    }
     
     Alert.alert(
       'Başarılı! 🎉',
@@ -278,6 +268,58 @@ const SubscriptionScreen: React.FC = () => {
   const handlePurchaseError = (error: Error) => {
     setPurchasing(null);
     Alert.alert('Hata', error.message || 'Satın alma işlemi başarısız oldu.');
+  };
+
+  // Kullanıcı satın alımı iptal etti - hata yerine yönlendirme popup'ı
+  const handlePurchaseCancelled = () => {
+    setPurchasing(null);
+    Alert.alert(
+      'Premium\'a Geçin',
+      'Tüm özelliklere erişmek için premium aboneliğe geçebilirsiniz. Sınırsız özet, mind map ve quiz!',
+      [
+        { text: 'Daha Sonra', style: 'cancel' },
+        { text: 'Tekrar Dene', onPress: () => {} },
+      ]
+    );
+  };
+
+  // "already-owned" - Cihazda eski satın alım var, hesap bazlı kontrol
+  const handlePurchaseAlreadyOwned = async () => {
+    setPurchasing(null);
+    if (!user?.uid) {
+      Alert.alert(
+        'Hesap Gerekli',
+        'Satın alımı hesabınıza bağlamak için giriş yapın.',
+        [{ text: 'Tamam' }]
+      );
+      return;
+    }
+    const accountHasPremium = await getUserPremiumStatus(user.uid);
+    if (accountHasPremium) {
+      await refreshPremium();
+      Alert.alert('Zaten Premium', 'Hesabınızda premium abonelik aktif.');
+      return;
+    }
+    // Hesapta premium yok - cihazda eski Sandbox verisi. Restore dene
+    try {
+      const service = getIapService();
+      if (service) {
+        const purchases = await service.restorePurchases();
+        if (Array.isArray(purchases) && purchases.length > 0) {
+          await setUserPremium(user.uid);
+          await refreshPremium();
+          Alert.alert('Başarılı', 'Cihazdaki satın alım hesabınıza bağlandı.');
+          return;
+        }
+      }
+    } catch (e) {
+      console.warn('[IAP] Restore denemesi:', e);
+    }
+    Alert.alert(
+      'Satın Alım Bulunamadı',
+      'Bu hesapta premium abonelik yok. Cihazda önceki test satın alımları olabilir.\n\n• "Satın Alımları Geri Yükle" ile deneyin\n• App Store Connect > Sandbox > Clear Purchase History\n• Farklı bir Sandbox hesabı kullanın',
+      [{ text: 'Tamam' }]
+    );
   };
 
   const handleRestore = async () => {
@@ -304,10 +346,20 @@ const SubscriptionScreen: React.FC = () => {
         throw new Error('IAP servisi kullanılamıyor');
       }
       
-      await service.restorePurchases();
-      await checkPremiumStatus();
+      const purchases = await service.restorePurchases();
+      const hasSubscription = Array.isArray(purchases) && purchases.length > 0;
       
-      if (isPremium) {
+      // Cihazda abonelik varsa hesaba bağla
+      if (hasSubscription && user?.uid) {
+        try {
+          await setUserPremium(user.uid);
+          await refreshPremium();
+        } catch (err) {
+          console.error('[IAP] Restore Firestore kaydı hatası:', err);
+        }
+      }
+      
+      if (hasSubscription) {
         Alert.alert('Başarılı', 'Aboneliğiniz geri yüklendi.');
       } else {
         Alert.alert('Bilgi', 'Geri yüklenecek abonelik bulunamadı.');
@@ -436,7 +488,7 @@ const SubscriptionScreen: React.FC = () => {
       </View>
 
       {/* Plans */}
-      {products.length > 0 && (
+      {products.length > 0 ? (
         <View style={styles.plansContainer}>
           {savings > 0 && (
             <View style={styles.savingsBadge}>
@@ -447,22 +499,22 @@ const SubscriptionScreen: React.FC = () => {
           )}
 
           {products.map((product) => {
-            const planType = getPlanType(product.productId);
+            const planType = getPlanType(product?.productId ?? '');
             const isYearly = planType === 'yearly';
-            const isPurchasing = purchasing === product.productId;
+            const isPurchasing = purchasing === (product?.productId ?? '');
             const planImage = isYearly 
               ? require('../assets/images/yearly.png')
               : require('../assets/images/monthly.png');
 
             return (
               <TouchableOpacity
-                key={product.productId}
+                key={product?.productId ?? `product-${Math.random()}`}
                 style={[
                   styles.planCard,
                   isTablet && styles.planCardTablet,
                   isYearly && styles.planCardFeatured,
                 ]}
-                onPress={() => handlePurchase(product.productId)}
+                onPress={() => handlePurchase(product?.productId ?? '')}
                 disabled={isPurchasing}
                 activeOpacity={0.8}
               >
@@ -488,7 +540,7 @@ const SubscriptionScreen: React.FC = () => {
                   </Text>
                   <View style={styles.priceContainer}>
                     <Text style={[styles.price, isTablet && styles.priceTablet]}>
-                      {product.localizedPrice}
+                      {product?.localizedPrice ?? 'Yükleniyor...'}
                     </Text>
                     <Text style={[styles.pricePeriod, isTablet && styles.pricePeriodTablet]}>
                       /{planType === 'monthly' ? 'ay' : 'yıl'}
@@ -496,7 +548,7 @@ const SubscriptionScreen: React.FC = () => {
                   </View>
                 </View>
 
-                {product.freeTrialPeriod && (
+                {product?.freeTrialPeriod && (
                   <View style={styles.trialBadge}>
                     <Ionicons name="gift-outline" size={16} color={Colors.success} />
                     <Text style={styles.trialText}>
@@ -512,7 +564,7 @@ const SubscriptionScreen: React.FC = () => {
                     isYearly && styles.purchaseButtonFeatured,
                   ]}
                   disabled={isPurchasing}
-                  onPress={() => handlePurchase(product.productId)}
+                  onPress={() => handlePurchase(product?.productId ?? '')}
                 >
                   {isPurchasing ? (
                     <ActivityIndicator size="small" color={Colors.textPrimary} />
@@ -538,6 +590,15 @@ const SubscriptionScreen: React.FC = () => {
               </TouchableOpacity>
             );
           })}
+        </View>
+      ) : !loading && (
+        <View style={styles.emptyPlansContainer}>
+          <Ionicons name="alert-circle-outline" size={48} color={Colors.textSecondary} />
+          <Text style={styles.emptyPlansTitle}>Abonelikler yüklenemedi</Text>
+          <Text style={styles.emptyPlansText}>
+            Sandbox hesabı ile giriş yaptığınızdan emin olun.{'\n'}
+            Ayarlar → App Store → Sandbox Hesabı
+          </Text>
         </View>
       )}
 
@@ -671,6 +732,28 @@ const styles = StyleSheet.create({
   },
   plansContainer: {
     marginBottom: 24,
+  },
+  emptyPlansContainer: {
+    marginBottom: 24,
+    padding: 24,
+    alignItems: 'center',
+    backgroundColor: Colors.backgroundSecondary + '80',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.textSecondary + '40',
+  },
+  emptyPlansTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  emptyPlansText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 22,
   },
   savingsBadge: {
     backgroundColor: Colors.success + '20',
