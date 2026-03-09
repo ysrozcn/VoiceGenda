@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -21,36 +22,16 @@ interface OnboardingScreenProps {
 }
 
 const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
+  const { t } = useTranslation();
   const { dispatch } = useApp();
   const [currentStep, setCurrentStep] = useState(0);
   const [permissionsGranted, setPermissionsGranted] = useState(false);
 
   const steps = [
-    {
-      icon: '🎙️',
-      title: 'VoiceGenda\'ya Hoş Geldiniz',
-      description:
-        'Sesli notlarınızı organize edin, AI ile özetleyin ve ders notlarınızdan quiz oluşturun.',
-    },
-    {
-      icon: '📁',
-      title: 'Notlarınızı Düzenleyin',
-      description:
-        'Sesli notlarınızı başlıklara göre kategorize edin ve ajanda görünümünde günlere göre takip edin.',
-    },
-    {
-      icon: '🤖',
-      title: 'AI Destekli Özetler',
-      description:
-        'Gemini AI, ses kayıtlarınızı analiz ederek detaylı özetler ve konu başlıkları oluşturur.',
-    },
-    {
-      icon: '🔐',
-      title: 'İzinleri Etkinleştirin',
-      description:
-        'Ses kaydı yapabilmek ve dosya yükleyebilmek için mikrofon ve dosya erişim izinlerine ihtiyacımız var.',
-      isPermission: true,
-    },
+    { icon: '🎙️', title: t('onboarding.welcome'), description: t('onboarding.welcomeDesc'), isPermission: false },
+    { icon: '📁', title: t('onboarding.organizeNotes'), description: t('onboarding.organizeNotesDesc'), isPermission: false },
+    { icon: '🤖', title: t('onboarding.aiSummaries'), description: t('onboarding.aiSummariesDesc'), isPermission: false },
+    { icon: '🔐', title: t('onboarding.permissions'), description: t('onboarding.permissionsDesc'), isPermission: true },
   ];
 
   const requestPermissions = async () => {
@@ -60,9 +41,9 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
       
       if (audioPermission.status !== 'granted') {
         Alert.alert(
-          'İzin Gerekli',
-          'Ses kaydı yapabilmek için mikrofon erişimi gereklidir.',
-          [{ text: 'Tamam' }]
+          t('onboarding.permissionRequired'),
+          t('onboarding.permissionRequiredMessage'),
+          [{ text: t('common.ok') }]
         );
         return;
       }
@@ -77,7 +58,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
       dispatch({ type: 'SET_PERMISSIONS', payload: true });
     } catch (error) {
       console.error('İzin alınırken hata:', error);
-      Alert.alert('Hata', 'İzinler alınırken bir hata oluştu.');
+      Alert.alert(t('common.error'), t('onboarding.permissionError'));
     }
   };
 
@@ -113,7 +94,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
       {/* Skip button */}
       {currentStep < steps.length - 1 && (
         <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
-          <Text style={styles.skipText}>Atla</Text>
+          <Text style={styles.skipText}>{t('common.skip')}</Text>
         </TouchableOpacity>
       )}
 
@@ -139,7 +120,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
         {/* Permission status */}
         {currentStepData.isPermission && permissionsGranted && (
           <View style={styles.permissionGranted}>
-            <Text style={styles.permissionGrantedText}>✓ İzinler verildi</Text>
+            <Text style={styles.permissionGrantedText}>{t('onboarding.permissionsGranted')}</Text>
           </View>
         )}
       </View>
@@ -162,9 +143,9 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
         <Text style={styles.buttonText}>
           {currentStep === steps.length - 1
             ? permissionsGranted
-              ? 'Başla'
-              : 'İzin Ver'
-            : 'Devam'}
+              ? t('common.start')
+              : t('common.grantPermission')
+            : t('common.continue')}
         </Text>
       </TouchableOpacity>
     </View>

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -19,7 +20,8 @@ import {
   addMonths,
   subMonths,
 } from 'date-fns';
-import { tr } from 'date-fns/locale';
+import { tr, enUS } from 'date-fns/locale';
+import i18n from '../i18n';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,8 +33,10 @@ import { RootStackParamList } from '../navigation/types';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const CalendarScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { state, getTopicById } = useApp();
+  const dateLocale = i18n.language === 'en' ? enUS : tr;
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
   
@@ -188,7 +192,7 @@ const CalendarScreen: React.FC = () => {
           {item.summary && (
             <View style={styles.summaryBadgeContainer}>
               <Ionicons name="sparkles" size={isTablet ? 14 : 12} color={Colors.accent} />
-              <Text style={[styles.summaryBadge, isTablet && styles.summaryBadgeTablet]}>Özet</Text>
+              <Text style={[styles.summaryBadge, isTablet && styles.summaryBadgeTablet]}>{t('topicNotes.summary')}</Text>
             </View>
           )}
         </View>
@@ -196,16 +200,18 @@ const CalendarScreen: React.FC = () => {
     );
   };
 
-  const weekDays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  const weekDays = [1, 2, 3, 4, 5, 6, 7].map((d) =>
+    format(new Date(2024, 0, d), 'EEE', { locale: dateLocale })
+  );
 
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={[styles.header, isTablet && styles.headerTablet]}>
-        <Text style={[styles.title, isTablet && styles.titleTablet]}>Ajanda</Text>
+        <Text style={[styles.title, isTablet && styles.titleTablet]}>{t('calendar.title')}</Text>
         <TouchableOpacity style={[styles.todayButton, isTablet && styles.todayButtonTablet]} onPress={goToToday}>
           <Ionicons name="today-outline" size={isTablet ? 18 : 16} color={Colors.primary} style={{ marginRight: 6 }} />
-          <Text style={[styles.todayButtonText, isTablet && styles.todayButtonTextTablet]}>Bugün</Text>
+          <Text style={[styles.todayButtonText, isTablet && styles.todayButtonTextTablet]}>{t('date.today')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -217,7 +223,7 @@ const CalendarScreen: React.FC = () => {
             <Ionicons name="chevron-back" size={isTablet ? 24 : 20} color={Colors.textPrimary} />
           </TouchableOpacity>
           <Text style={[styles.monthText, isTablet && styles.monthTextTablet]}>
-            {format(currentMonth, 'MMMM yyyy', { locale: tr })}
+            {format(currentMonth, 'MMMM yyyy', { locale: dateLocale })}
           </Text>
           <TouchableOpacity onPress={goToNextMonth} style={[styles.navButton, isTablet && styles.navButtonTablet]}>
             <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textPrimary} />
@@ -249,7 +255,7 @@ const CalendarScreen: React.FC = () => {
           <View style={styles.notesHeaderRow}>
             <Ionicons name="calendar" size={isTablet ? 22 : 18} color={Colors.primary} style={{ marginRight: 8 }} />
             <Text style={[styles.notesHeader, isTablet && styles.notesHeaderTablet]}>
-              {format(selectedDate, 'd MMMM yyyy, EEEE', { locale: tr })}
+              {format(selectedDate, 'd MMMM yyyy, EEEE', { locale: dateLocale })}
             </Text>
           </View>
           {selectedDayNotes.length === 0 ? (
@@ -257,7 +263,7 @@ const CalendarScreen: React.FC = () => {
               <View style={styles.emptyNotesIconContainer}>
                 <Ionicons name="mail-open-outline" size={isTablet ? 56 : 48} color={Colors.textMuted} />
               </View>
-              <Text style={[styles.emptyNotesText, isTablet && styles.emptyNotesTextTablet]}>Bu gün için not yok</Text>
+              <Text style={[styles.emptyNotesText, isTablet && styles.emptyNotesTextTablet]}>{t('calendar.noNotesToday')}</Text>
             </View>
           ) : (
             <FlatList

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -20,6 +21,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'TopicNotes'>;
 
 const TopicNotesScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { topicId } = route.params;
@@ -35,7 +37,7 @@ const TopicNotesScreen: React.FC = () => {
   if (!topic) {
     return (
       <View style={styles.container}>
-        <Text style={styles.errorText}>Kategori bulunamadı</Text>
+        <Text style={styles.errorText}>{t('topicNotes.notFound')}</Text>
       </View>
     );
   }
@@ -63,7 +65,7 @@ const TopicNotesScreen: React.FC = () => {
         {item.summary && (
           <View style={styles.summaryBadge}>
             <Ionicons name="sparkles" size={isTablet ? 14 : 12} color={Colors.accent} />
-            <Text style={[styles.summaryText, isTablet && styles.summaryTextTablet]}>Özet</Text>
+            <Text style={[styles.summaryText, isTablet && styles.summaryTextTablet]}>{t('topicNotes.summary')}</Text>
           </View>
         )}
       </View>
@@ -95,7 +97,7 @@ const TopicNotesScreen: React.FC = () => {
         <View style={styles.statsRow}>
           <Ionicons name="documents-outline" size={isTablet ? 18 : 16} color={Colors.textSecondary} />
           <Text style={[styles.statsText, isTablet && styles.statsTextTablet]}>
-            {notes.length} not
+            {notes.length} {t('topicNotes.notesCount')}
           </Text>
         </View>
       </View>
@@ -106,16 +108,16 @@ const TopicNotesScreen: React.FC = () => {
           <View style={styles.emptyIconContainer}>
             <Ionicons name="mail-open-outline" size={isTablet ? 72 : 56} color={Colors.textMuted} />
           </View>
-          <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>Henüz not yok</Text>
+          <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>{t('topicNotes.noNotesYet')}</Text>
           <Text style={[styles.emptyDescription, isTablet && styles.emptyDescriptionTablet]}>
-            Bu kategoride henüz sesli not bulunmuyor
+            {t('topicNotes.noNotesInCategory')}
           </Text>
           <TouchableOpacity
             style={[styles.emptyButton, isTablet && styles.emptyButtonTablet]}
             onPress={() => navigation.navigate('Record')}
           >
             <Ionicons name="mic" size={isTablet ? 20 : 16} color={Colors.textPrimary} style={{ marginRight: 8 }} />
-            <Text style={[styles.emptyButtonText, isTablet && styles.emptyButtonTextTablet]}>Kayıt Başlat</Text>
+            <Text style={[styles.emptyButtonText, isTablet && styles.emptyButtonTextTablet]}>{t('topicNotes.startRecording')}</Text>
           </TouchableOpacity>
         </View>
       ) : (

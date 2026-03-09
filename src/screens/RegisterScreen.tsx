@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -21,6 +22,7 @@ import { AuthStackParamList } from '../navigation/types';
 type NavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Register'>;
 
 const RegisterScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { signUp, signInWithGoogle, signInWithApple, loading, error, clearError } = useAuth();
   const { width } = useWindowDimensions();
@@ -36,23 +38,23 @@ const RegisterScreen: React.FC = () => {
 
   const validateForm = () => {
     if (!displayName.trim()) {
-      setLocalError('İsim gerekli');
+      setLocalError(t('auth.nameRequired'));
       return false;
     }
     if (!email.trim()) {
-      setLocalError('E-posta adresi gerekli');
+      setLocalError(t('auth.emailRequired'));
       return false;
     }
     if (!password) {
-      setLocalError('Şifre gerekli');
+      setLocalError(t('auth.passwordRequired'));
       return false;
     }
     if (password.length < 6) {
-      setLocalError('Şifre en az 6 karakter olmalı');
+      setLocalError(t('auth.passwordMinLength'));
       return false;
     }
     if (password !== confirmPassword) {
-      setLocalError('Şifreler eşleşmiyor');
+      setLocalError(t('auth.passwordMismatch'));
       return false;
     }
     setLocalError('');
@@ -112,9 +114,9 @@ const RegisterScreen: React.FC = () => {
             >
               <Ionicons name="arrow-back" size={24} color={Colors.textPrimary} />
             </TouchableOpacity>
-            <Text style={[styles.title, isTablet && styles.titleTablet]}>Hesap Oluştur</Text>
+            <Text style={[styles.title, isTablet && styles.titleTablet]}>{t('auth.createAccount')}</Text>
             <Text style={[styles.subtitle, isTablet && styles.subtitleTablet]}>
-              VoiceGenda'ya hoş geldiniz
+              {t('auth.welcomeToVoiceGenda')}
             </Text>
           </View>
 
@@ -130,7 +132,7 @@ const RegisterScreen: React.FC = () => {
               />
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
-                placeholder="İsim"
+                placeholder={t('auth.name')}
                 placeholderTextColor={Colors.textMuted}
                 value={displayName}
                 onChangeText={(text) => {
@@ -152,7 +154,7 @@ const RegisterScreen: React.FC = () => {
               />
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
-                placeholder="E-posta"
+                placeholder={t('auth.email')}
                 placeholderTextColor={Colors.textMuted}
                 value={email}
                 onChangeText={(text) => {
@@ -176,7 +178,7 @@ const RegisterScreen: React.FC = () => {
               />
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
-                placeholder="Şifre"
+                placeholder={t('auth.password')}
                 placeholderTextColor={Colors.textMuted}
                 value={password}
                 onChangeText={(text) => {
@@ -208,7 +210,7 @@ const RegisterScreen: React.FC = () => {
               />
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
-                placeholder="Şifre Tekrar"
+                placeholder={t('auth.passwordRepeat')}
                 placeholderTextColor={Colors.textMuted}
                 value={confirmPassword}
                 onChangeText={(text) => {
@@ -247,7 +249,7 @@ const RegisterScreen: React.FC = () => {
               {loading ? (
                 <ActivityIndicator color={Colors.textPrimary} />
               ) : (
-                <Text style={styles.buttonText}>Kayıt Ol</Text>
+                <Text style={styles.buttonText}>{t('auth.register')}</Text>
               )}
             </TouchableOpacity>
 

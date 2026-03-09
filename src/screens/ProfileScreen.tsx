@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -13,9 +14,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useNavigation } from '@react-navigation/native';
 
 const ProfileScreen: React.FC = () => {
+  const { t } = useTranslation();
+  const { locale, setLocale } = useLanguage();
   const { user, signOut, deleteAccount, loading } = useAuth();
   const { isPremium, loading: checkingPremium } = usePremium();
   const navigation = useNavigation<any>();
@@ -29,19 +33,19 @@ const ProfileScreen: React.FC = () => {
 
   const handleSignOut = async () => {
     Alert.alert(
-      'Çıkış Yap',
-      'Hesabınızdan çıkış yapmak istediğinize emin misiniz?',
+      t('profile.signOut'),
+      t('app.signOutConfirm'),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Çıkış Yap',
+          text: t('profile.signOut'),
           style: 'destructive',
           onPress: async () => {
             try {
               setIsSigningOut(true);
               await signOut();
             } catch (err) {
-              Alert.alert('Hata', 'Çıkış yapılırken bir hata oluştu');
+              Alert.alert(t('common.error'), t('app.signOutError'));
             } finally {
               setIsSigningOut(false);
             }
@@ -53,21 +57,21 @@ const ProfileScreen: React.FC = () => {
 
   const handleDeleteAccount = () => {
     Alert.alert(
-      'Hesabı Sil',
-      'Hesabınızı silmek istediğinize emin misiniz? Bu işlem geri alınamaz ve tüm verileriniz silinecektir.',
+      t('profile.deleteAccount'),
+      t('app.deleteAccountConfirm'),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Hesabı Sil',
+          text: t('profile.deleteAccount'),
           style: 'destructive',
           onPress: () => {
             Alert.alert(
-              'Son Onay',
-              'Hesabınız kalıcı olarak silinecek. Devam etmek istiyor musunuz?',
+              t('app.finalConfirm'),
+              t('app.deleteAccountFinalConfirm'),
               [
-                { text: 'İptal', style: 'cancel' },
+                { text: t('common.cancel'), style: 'cancel' },
                 {
-                  text: 'Evet, Sil',
+                  text: t('common.yesDelete'),
                   style: 'destructive',
                   onPress: async () => {
                     try {
@@ -75,11 +79,11 @@ const ProfileScreen: React.FC = () => {
                     } catch (err: any) {
                       if (err.code === 'auth/requires-recent-login') {
                         Alert.alert(
-                          'Yeniden Giriş Gerekli',
-                          'Hesabınızı silmek için lütfen çıkış yapın ve tekrar giriş yapın.'
+                          t('app.recentLoginRequired'),
+                          t('app.recentLoginMessage')
                         );
                       } else {
-                        Alert.alert('Hata', 'Hesap silinirken bir hata oluştu');
+                        Alert.alert(t('common.error'), t('app.deleteAccountError'));
                       }
                     }
                   },
@@ -114,7 +118,7 @@ const ProfileScreen: React.FC = () => {
     >
       {/* Header */}
       <View style={[styles.header, isTablet && styles.headerTablet]}>
-        <Text style={[styles.title, isTablet && styles.titleTablet]}>Profil</Text>
+        <Text style={[styles.title, isTablet && styles.titleTablet]}>{t('profile.title')}</Text>
       </View>
 
       {/* Profile Card */}
@@ -134,7 +138,7 @@ const ProfileScreen: React.FC = () => {
 
         {/* User Info */}
         <Text style={[styles.userName, isTablet && styles.userNameTablet]}>
-          {user?.displayName || 'Kullanıcı'}
+          {user?.displayName || t('profile.user')}
         </Text>
         <Text style={[styles.userEmail, isTablet && styles.userEmailTablet]}>
           {user?.email}
@@ -156,10 +160,10 @@ const ProfileScreen: React.FC = () => {
             />
             <Text style={styles.providerText}>
               {user.providerData[0].providerId === 'google.com'
-                ? 'Google hesabı'
+                ? t('profile.googleAccount')
                 : user.providerData[0].providerId === 'apple.com'
-                ? 'Apple hesabı'
-                : 'E-posta hesabı'}
+                ? t('profile.appleAccount')
+                : t('profile.emailAccount')}
             </Text>
           </View>
         )}
@@ -176,14 +180,14 @@ const ProfileScreen: React.FC = () => {
             />
           </View>
           <View style={styles.cardTitleContainer}>
-            <Text style={[styles.cardTitle, isTablet && styles.cardTitleTablet]}>Abonelik</Text>
+            <Text style={[styles.cardTitle, isTablet && styles.cardTitleTablet]}>{t('profile.subscription')}</Text>
             {checkingPremium ? (
               <Text style={[styles.cardSubtitle, isTablet && styles.cardSubtitleTablet]}>
-                Kontrol ediliyor...
+                {t('profile.checking')}
               </Text>
             ) : (
               <Text style={[styles.cardSubtitle, isTablet && styles.cardSubtitleTablet]}>
-                {isPremium ? 'Premium Plan' : 'Ücretsiz Plan'}
+                {isPremium ? t('profile.premiumPlan') : t('profile.freePlan')}
               </Text>
             )}
           </View>
@@ -193,14 +197,14 @@ const ProfileScreen: React.FC = () => {
             style={styles.upgradeButton}
             onPress={handleUpgradePress}
           >
-            <Text style={styles.upgradeButtonText}>Premium'a Yükselt</Text>
+            <Text style={styles.upgradeButtonText}>{t('profile.upgradeToPremium')}</Text>
             <Ionicons name="arrow-forward" size={16} color={Colors.primary} />
           </TouchableOpacity>
         )}
         {isPremium && (
           <View style={styles.premiumBadge}>
             <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
-            <Text style={styles.premiumBadgeText}>Aktif Premium Üyelik</Text>
+            <Text style={styles.premiumBadgeText}>{t('profile.activePremium')}</Text>
           </View>
         )}
       </View>
@@ -208,22 +212,22 @@ const ProfileScreen: React.FC = () => {
       {/* Stats Card */}
       <View style={[styles.card, isTablet && styles.cardTablet]}>
         <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>
-          İstatistikler
+          {t('profile.statistics')}
         </Text>
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
             <Text style={[styles.statValue, isTablet && styles.statValueTablet]}>-</Text>
-            <Text style={[styles.statLabel, isTablet && styles.statLabelTablet]}>Toplam Not</Text>
+            <Text style={[styles.statLabel, isTablet && styles.statLabelTablet]}>{t('home.totalNotes')}</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
             <Text style={[styles.statValue, isTablet && styles.statValueTablet]}>-</Text>
-            <Text style={[styles.statLabel, isTablet && styles.statLabelTablet]}>Kategori</Text>
+            <Text style={[styles.statLabel, isTablet && styles.statLabelTablet]}>{t('home.category')}</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
             <Text style={[styles.statValue, isTablet && styles.statValueTablet]}>-</Text>
-            <Text style={[styles.statLabel, isTablet && styles.statLabelTablet]}>Quiz</Text>
+            <Text style={[styles.statLabel, isTablet && styles.statLabelTablet]}>{t('home.quiz')}</Text>
           </View>
         </View>
       </View>
@@ -231,7 +235,7 @@ const ProfileScreen: React.FC = () => {
       {/* Settings */}
       <View style={[styles.card, isTablet && styles.cardTablet]}>
         <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>
-          Hesap
+          {t('profile.account')}
         </Text>
         
         <TouchableOpacity style={styles.menuItem}>
@@ -240,7 +244,7 @@ const ProfileScreen: React.FC = () => {
               <Ionicons name="person-outline" size={20} color={Colors.info} />
             </View>
             <Text style={[styles.menuItemText, isTablet && styles.menuItemTextTablet]}>
-              Profili Düzenle
+              {t('profile.editProfile')}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
@@ -252,7 +256,7 @@ const ProfileScreen: React.FC = () => {
               <Ionicons name="notifications-outline" size={20} color={Colors.warning} />
             </View>
             <Text style={[styles.menuItemText, isTablet && styles.menuItemTextTablet]}>
-              Bildirimler
+              {t('profile.notifications')}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
@@ -264,10 +268,39 @@ const ProfileScreen: React.FC = () => {
               <Ionicons name="shield-checkmark-outline" size={20} color={Colors.success} />
             </View>
             <Text style={[styles.menuItemText, isTablet && styles.menuItemTextTablet]}>
-              Gizlilik
+              {t('profile.privacy')}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.menuItem}>
+          <View style={styles.menuItemLeft}>
+            <View style={[styles.menuIconContainer, { backgroundColor: Colors.accent + '20' }]}>
+              <Ionicons name="language-outline" size={20} color={Colors.accent} />
+            </View>
+            <Text style={[styles.menuItemText, isTablet && styles.menuItemTextTablet]}>
+              {t('profile.language')}
+            </Text>
+          </View>
+          <View style={styles.languageSelector}>
+            <TouchableOpacity
+              style={[styles.langOption, locale === 'tr' && styles.langOptionActive]}
+              onPress={() => setLocale('tr')}
+            >
+              <Text style={[styles.langOptionText, locale === 'tr' && styles.langOptionTextActive]}>
+                {t('profile.turkish')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.langOption, locale === 'en' && styles.langOptionActive]}
+              onPress={() => setLocale('en')}
+            >
+              <Text style={[styles.langOptionText, locale === 'en' && styles.langOptionTextActive]}>
+                {t('profile.english')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </TouchableOpacity>
       </View>
 
@@ -283,7 +316,7 @@ const ProfileScreen: React.FC = () => {
               <Ionicons name="log-out-outline" size={20} color={Colors.primary} />
             </View>
             <Text style={[styles.menuItemText, isTablet && styles.menuItemTextTablet]}>
-              {isSigningOut ? 'Çıkış yapılıyor...' : 'Çıkış Yap'}
+              {isSigningOut ? t('profile.signingOut') : t('profile.signOut')}
             </Text>
           </View>
         </TouchableOpacity>
@@ -294,7 +327,7 @@ const ProfileScreen: React.FC = () => {
               <Ionicons name="trash-outline" size={20} color={Colors.error} />
             </View>
             <Text style={[styles.menuItemText, styles.deleteText, isTablet && styles.menuItemTextTablet]}>
-              Hesabı Sil
+              {t('profile.deleteAccount')}
             </Text>
           </View>
         </TouchableOpacity>
@@ -540,6 +573,27 @@ const styles = StyleSheet.create({
   },
   deleteText: {
     color: Colors.error,
+  },
+  languageSelector: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  langOption: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: Colors.backgroundTertiary,
+  },
+  langOptionActive: {
+    backgroundColor: Colors.primary,
+  },
+  langOptionText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  langOptionTextActive: {
+    color: Colors.textPrimary,
+    fontWeight: '600',
   },
   premiumBadge: {
     flexDirection: 'row',

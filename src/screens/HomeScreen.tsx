@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -22,6 +23,7 @@ import { RootStackParamList } from '../navigation/types';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const HomeScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { state, getTopicById } = useApp();
   const { isPremium } = usePremium();
@@ -63,7 +65,7 @@ const HomeScreen: React.FC = () => {
           {note.summary && (
             <View style={styles.summaryBadge}>
               <Ionicons name="sparkles" size={isTablet ? 14 : 12} color={Colors.accent} />
-              <Text style={[styles.summaryText, isTablet && styles.summaryTextTablet]}>Özet mevcut</Text>
+              <Text style={[styles.summaryText, isTablet && styles.summaryTextTablet]}>{t('home.summaryAvailable')}</Text>
             </View>
           )}
         </View>
@@ -88,9 +90,9 @@ const HomeScreen: React.FC = () => {
       <View style={[styles.header, isTablet && styles.headerTablet]}>
         <View>
           <View style={styles.greetingRow}>
-            <Text style={[styles.greeting, isTablet && styles.greetingTablet]}>Merhaba!</Text>
+            <Text style={[styles.greeting, isTablet && styles.greetingTablet]}>{t('home.greeting')}</Text>
           </View>
-          <Text style={[styles.title, isTablet && styles.titleTablet]}>Sesli Notların</Text>
+          <Text style={[styles.title, isTablet && styles.titleTablet]}>{t('home.title')}</Text>
         </View>
         <TouchableOpacity
           style={[styles.addButton, isTablet && styles.addButtonTablet]}
@@ -104,15 +106,15 @@ const HomeScreen: React.FC = () => {
       <View style={styles.statsContainer}>
         <View style={styles.statCard}>
           <Text style={styles.statNumber}>{state.notes.length}</Text>
-          <Text style={styles.statLabel}>Toplam Not</Text>
+          <Text style={styles.statLabel}>{t('home.totalNotes')}</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statNumber}>{state.topics.length}</Text>
-          <Text style={styles.statLabel}>Kategori</Text>
+          <Text style={styles.statLabel}>{t('home.category')}</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statNumber}>{state.quizzes.length}</Text>
-          <Text style={styles.statLabel}>Quiz</Text>
+          <Text style={styles.statLabel}>{t('home.quiz')}</Text>
         </View>
       </View>
 
@@ -125,9 +127,9 @@ const HomeScreen: React.FC = () => {
         >
           <Ionicons name="diamond-outline" size={20} color={Colors.accent} />
           <View style={styles.premiumBannerTextContainer}>
-            <Text style={styles.premiumBannerTitle}>Ücretsiz Plan</Text>
+            <Text style={styles.premiumBannerTitle}>{t('home.freePlan')}</Text>
             <Text style={styles.premiumBannerText}>
-              Ayda 1 özet, 1 mind map ve 5 soruluk quiz. Premium ile sınırsız erişim!
+              {t('home.freePlanDesc')}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
@@ -144,16 +146,16 @@ const HomeScreen: React.FC = () => {
               resizeMode="contain"
             />
           </View>
-          <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>Henüz not yok</Text>
+          <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>{t('home.noNotesYet')}</Text>
           <Text style={[styles.emptyDescription, isTablet && styles.emptyDescriptionTablet]}>
-            İlk sesli notunuzu kaydetmek için aşağıdaki butona tıklayın
+            {t('home.noNotesDesc')}
           </Text>
           <TouchableOpacity
             style={[styles.emptyButton, isTablet && styles.emptyButtonTablet]}
             onPress={() => navigation.navigate('Record')}
           >
             <Ionicons name="mic" size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
-            <Text style={[styles.emptyButtonText, isTablet && styles.emptyButtonTextTablet]}>Kayıt Başlat</Text>
+            <Text style={[styles.emptyButtonText, isTablet && styles.emptyButtonTextTablet]}>{t('home.startRecording')}</Text>
           </TouchableOpacity>
         </View>
       ) : (

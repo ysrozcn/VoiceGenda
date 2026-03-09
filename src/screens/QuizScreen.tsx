@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -19,6 +20,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'Quiz'>;
 
 const QuizScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { quizId } = route.params;
@@ -39,7 +41,7 @@ const QuizScreen: React.FC = () => {
   if (!quiz) {
     return (
       <View style={styles.container}>
-        <Text style={styles.errorText}>Quiz bulunamadı</Text>
+        <Text style={styles.errorText}>{t('quiz.notFound')}</Text>
       </View>
     );
   }
@@ -131,20 +133,20 @@ const QuizScreen: React.FC = () => {
     const scorePercentage = (correctAnswers / totalQuestions) * 100;
     let resultIcon: keyof typeof Ionicons.glyphMap = 'trophy';
     let resultColor = Colors.success;
-    let resultMessage = 'Harika!';
+    let resultMessage = t('quiz.resultGreat');
 
     if (scorePercentage < 50) {
       resultIcon = 'book';
       resultColor = Colors.warning;
-      resultMessage = 'Daha fazla çalışmalısın!';
+      resultMessage = t('quiz.resultStudyMore');
     } else if (scorePercentage < 70) {
       resultIcon = 'thumbs-up';
       resultColor = Colors.info;
-      resultMessage = 'İyi iş!';
+      resultMessage = t('quiz.resultGood');
     } else if (scorePercentage < 90) {
       resultIcon = 'star';
       resultColor = Colors.accent;
-      resultMessage = 'Çok iyi!';
+      resultMessage = t('quiz.resultVeryGood');
     }
 
     return (
@@ -158,20 +160,20 @@ const QuizScreen: React.FC = () => {
             {correctAnswers} / {totalQuestions}
           </Text>
           <Text style={[styles.resultPercentage, isTablet && styles.resultPercentageTablet]}>
-            %{Math.round(scorePercentage)} doğru
+            %{Math.round(scorePercentage)} {t('quiz.correct')}
           </Text>
 
           <View style={[styles.resultActions, isTablet && styles.resultActionsTablet]}>
             <TouchableOpacity style={[styles.restartButton, isTablet && styles.restartButtonTablet]} onPress={handleRestart}>
               <Ionicons name="refresh" size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
-              <Text style={[styles.restartButtonText, isTablet && styles.restartButtonTextTablet]}>Tekrar Dene</Text>
+              <Text style={[styles.restartButtonText, isTablet && styles.restartButtonTextTablet]}>{t('quiz.retry')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.closeButton, isTablet && styles.closeButtonTablet]}
               onPress={() => navigation.goBack()}
             >
               <Ionicons name="close" size={isTablet ? 22 : 18} color={Colors.textSecondary} style={{ marginRight: 8 }} />
-              <Text style={[styles.closeButtonText, isTablet && styles.closeButtonTextTablet]}>Kapat</Text>
+              <Text style={[styles.closeButtonText, isTablet && styles.closeButtonTextTablet]}>{t('quiz.close')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -227,7 +229,7 @@ const QuizScreen: React.FC = () => {
           <View style={[styles.explanationContainer, isTablet && styles.explanationContainerTablet]}>
             <View style={styles.explanationTitleRow}>
               <Ionicons name="bulb" size={isTablet ? 20 : 16} color={Colors.accent} />
-              <Text style={[styles.explanationTitle, isTablet && styles.explanationTitleTablet]}>Açıklama</Text>
+              <Text style={[styles.explanationTitle, isTablet && styles.explanationTitleTablet]}>{t('quiz.explanation')}</Text>
             </View>
             <Text style={[styles.explanationText, isTablet && styles.explanationTextTablet]}>{currentQuestion.explanation}</Text>
           </View>
@@ -242,7 +244,7 @@ const QuizScreen: React.FC = () => {
           disabled={currentQuestionIndex === 0}
         >
           <Ionicons name="arrow-back" size={isTablet ? 20 : 16} color={Colors.textSecondary} style={{ marginRight: 6 }} />
-          <Text style={[styles.navButtonText, isTablet && styles.navButtonTextTablet]}>Önceki</Text>
+          <Text style={[styles.navButtonText, isTablet && styles.navButtonTextTablet]}>{t('quiz.previous')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -251,7 +253,7 @@ const QuizScreen: React.FC = () => {
           disabled={!isAnswered}
         >
           <Text style={[styles.nextButtonText, isTablet && styles.nextButtonTextTablet]}>
-            {currentQuestionIndex === totalQuestions - 1 ? 'Bitir' : 'Sonraki'}
+            {currentQuestionIndex === totalQuestions - 1 ? t('quiz.finish') : t('quiz.next')}
           </Text>
           <Ionicons name={currentQuestionIndex === totalQuestions - 1 ? 'checkmark' : 'arrow-forward'} size={isTablet ? 20 : 16} color={Colors.textPrimary} style={{ marginLeft: 6 }} />
         </TouchableOpacity>

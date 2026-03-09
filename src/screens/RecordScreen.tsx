@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -32,6 +33,7 @@ import { RecordingStatus, VoiceNote } from '../types';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const RecordScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { state, addNote } = useApp();
   const { width } = useWindowDimensions();
@@ -86,11 +88,11 @@ const RecordScreen: React.FC = () => {
       const { status } = await Audio.requestPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(
-          'Mikrofon İzni Gerekli',
-          'Ses kaydı yapabilmek için mikrofon erişimine ihtiyacımız var. Lütfen ayarlardan izin verin.',
+          t('record.micPermissionTitle'),
+          t('record.micPermissionMessage'),
           [
-            { text: 'İptal', style: 'cancel' },
-            { text: 'Ayarlara Git', onPress: () => {
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('record.goToSettings'), onPress: () => {
               // iOS için Settings'e yönlendirme
               if (Platform.OS === 'ios') {
                 Linking.openURL('app-settings:');
@@ -125,9 +127,9 @@ const RecordScreen: React.FC = () => {
       console.error('Kayıt başlatılırken hata:', error);
       console.error('Hata detayı:', JSON.stringify(error, null, 2));
       Alert.alert(
-        'Kayıt Hatası',
-        `Ses kaydı başlatılamadı: ${error?.message || 'Bilinmeyen hata'}\n\nLütfen mikrofon izinlerini kontrol edin ve tekrar deneyin.`,
-        [{ text: 'Tamam' }]
+        t('common.error'),
+        `${error?.message || ''}`,
+        [{ text: t('common.ok') }]
       );
     }
   };
@@ -214,18 +216,18 @@ const RecordScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Dosya seçilirken hata:', error);
-      Alert.alert('Hata', 'Ses dosyası yüklenirken bir hata oluştu.');
+      Alert.alert(t('common.error'), t('record.fileUploadError'));
     }
   };
 
   const saveNote = async () => {
     if (!audioUri) {
-      Alert.alert('Hata', 'Lütfen önce bir ses kaydı yapın veya dosya yükleyin.');
+      Alert.alert(t('common.error'), t('record.noRecordingError'));
       return;
     }
 
     if (!title.trim()) {
-      Alert.alert('Hata', 'Lütfen not için bir başlık girin.');
+      Alert.alert(t('common.error'), t('record.noTitleError'));
       return;
     }
 
@@ -244,18 +246,18 @@ const RecordScreen: React.FC = () => {
       navigation.goBack();
     } catch (error) {
       console.error('Not kaydedilirken hata:', error);
-      Alert.alert('Hata', 'Not kaydedilirken bir hata oluştu. Lütfen tekrar deneyin.');
+      Alert.alert(t('common.error'), t('record.saveError'));
     }
   };
 
   const discardRecording = () => {
     Alert.alert(
-      'Kaydı Sil',
-      'Kaydı silmek istediğinizden emin misiniz?',
+      t('record.discardRecording'),
+      t('record.discardRecordingConfirm'),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Sil',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             setAudioUri(null);
@@ -268,7 +270,7 @@ const RecordScreen: React.FC = () => {
     );
   };
 
-  const selectedTopic = state.topics.find((t) => t.id === selectedTopicId);
+  const selectedTopic = state.topics.find((topic) => topic.id === selectedTopicId);
 
   return (
     <View style={styles.container}>
@@ -278,7 +280,7 @@ const RecordScreen: React.FC = () => {
           <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, isTablet && styles.headerTitleTablet]}>
-          {recordingStatus === 'idle' ? 'Yeni Kayıt' : 'Kayıt'}
+          {recordingStatus === 'idle' ? t('record.newRecord') : t('record.record')}
         </Text>
         <View style={{ width: isTablet ? 48 : 40 }} />
       </View>
@@ -322,12 +324,12 @@ const RecordScreen: React.FC = () => {
               {recordingStatus === 'stopped' ? (
                 <>
                   <Ionicons name="checkmark-circle" size={isTablet ? 48 : 40} color={Colors.success} style={{ marginBottom: 12 }} />
-                  <Text style={[styles.waveformPlaceholder, isTablet && styles.waveformPlaceholderTablet]}>Kayıt tamamlandı</Text>
+                  <Text style={[styles.waveformPlaceholder, isTablet && styles.waveformPlaceholderTablet]}>{t('record.recordingComplete')}</Text>
                 </>
               ) : (
                 <>
                   <Ionicons name="mic" size={isTablet ? 48 : 40} color={Colors.textSecondary} style={{ marginBottom: 12 }} />
-                  <Text style={[styles.waveformPlaceholder, isTablet && styles.waveformPlaceholderTablet]}>Kayda başlamak için butona tıklayın</Text>
+                  <Text style={[styles.waveformPlaceholder, isTablet && styles.waveformPlaceholderTablet]}>{t('record.tapToStart')}</Text>
                 </>
               )}
             </View>
@@ -340,7 +342,7 @@ const RecordScreen: React.FC = () => {
             <>
               <TouchableOpacity style={[styles.uploadButton, isTablet && styles.uploadButtonTablet]} onPress={pickDocument}>
                 <Ionicons name="folder-open" size={isTablet ? 28 : 24} color={Colors.primary} />
-                <Text style={[styles.uploadText, isTablet && styles.uploadTextTablet]}>Dosya Yükle</Text>
+                <Text style={[styles.uploadText, isTablet && styles.uploadTextTablet]}>{t('record.uploadFile')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity style={[styles.recordButton, isTablet && styles.recordButtonTablet]} onPress={startRecording}>
@@ -401,7 +403,7 @@ const RecordScreen: React.FC = () => {
           <View style={[styles.detailsContainer, isTablet && styles.detailsContainerTablet]}>
             <TextInput
               style={[styles.titleInput, isTablet && styles.titleInputTablet]}
-              placeholder="Not başlığı girin..."
+              placeholder={t('record.titlePlaceholder')}
               placeholderTextColor={Colors.textMuted}
               value={title}
               onChangeText={setTitle}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -26,6 +27,7 @@ import { Topic } from '../types';
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const TopicsScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { state, addTopic, updateTopic, deleteTopic, getNotesByTopic } = useApp();
   const { width } = useWindowDimensions();
@@ -55,7 +57,7 @@ const TopicsScreen: React.FC = () => {
 
   const handleSave = async () => {
     if (!topicName.trim()) {
-      Alert.alert('Hata', 'Lütfen bir başlık adı girin.');
+      Alert.alert(t('common.error'), t('topics.categoryNameRequired'));
       return;
     }
 
@@ -83,16 +85,16 @@ const TopicsScreen: React.FC = () => {
 
   const handleDelete = (topic: Topic) => {
     const noteCount = getNotesByTopic(topic.id).length;
-    
+
     Alert.alert(
-      'Başlığı Sil',
+      t('topics.deleteCategoryTitle'),
       noteCount > 0
-        ? `Bu başlıkta ${noteCount} not var. Notlar "Genel" kategorisine taşınacak. Devam etmek istiyor musunuz?`
-        : 'Bu başlığı silmek istediğinizden emin misiniz?',
+        ? t('topics.deleteCategoryWithNotes', { count: noteCount })
+        : t('topics.deleteCategoryConfirmSimple'),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Sil',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => deleteTopic(topic.id),
         },
@@ -118,7 +120,7 @@ const TopicsScreen: React.FC = () => {
         <View style={styles.topicInfo}>
           <Text style={[styles.topicName, isTablet && styles.topicNameTablet]}>{item.name}</Text>
           <Text style={[styles.topicNoteCount, isTablet && styles.topicNoteCountTablet]}>
-            {noteCount} not
+            {noteCount} {t('topics.notesCount')}
           </Text>
         </View>
 
@@ -141,7 +143,7 @@ const TopicsScreen: React.FC = () => {
     <View style={styles.container}>
       {/* Header */}
       <View style={[styles.header, isTablet && styles.headerTablet]}>
-        <Text style={[styles.title, isTablet && styles.titleTablet]}>Kategoriler</Text>
+        <Text style={[styles.title, isTablet && styles.titleTablet]}>{t('topics.title')}</Text>
         <TouchableOpacity style={[styles.addButton, isTablet && styles.addButtonTablet]} onPress={openAddModal}>
           <Ionicons name="add" size={isTablet ? 28 : 24} color={Colors.textPrimary} />
         </TouchableOpacity>
@@ -170,7 +172,7 @@ const TopicsScreen: React.FC = () => {
           <View style={[styles.modalContent, isTablet && styles.modalContentTablet]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, isTablet && styles.modalTitleTablet]}>
-                {editingTopic ? 'Kategoriyi Düzenle' : 'Yeni Kategori'}
+                {editingTopic ? t('topics.editCategory') : t('topics.newCategory')}
               </Text>
               <TouchableOpacity onPress={() => setShowModal(false)} style={styles.modalCloseButton}>
                 <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
@@ -179,17 +181,17 @@ const TopicsScreen: React.FC = () => {
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
               {/* Name input */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Kategori Adı</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('topics.categoryNameLabel')}</Text>
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
                 value={topicName}
                 onChangeText={setTopicName}
-                placeholder="Örn: Matematik Notları"
+                placeholder={t('topics.placeholder')}
                 placeholderTextColor={Colors.textMuted}
               />
 
               {/* Icon selection */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>İkon</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('topics.icon')}</Text>
               <View style={styles.iconGrid}>
                 {TopicIcons.map((icon, index) => (
                   <TouchableOpacity
@@ -207,7 +209,7 @@ const TopicsScreen: React.FC = () => {
               </View>
 
               {/* Color selection */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Renk</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('topics.color')}</Text>
               <View style={styles.colorGrid}>
                 {Colors.topicColors.map((color, index) => (
                   <TouchableOpacity
@@ -228,13 +230,13 @@ const TopicsScreen: React.FC = () => {
               </View>
 
               {/* Preview */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Önizleme</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('topics.preview')}</Text>
               <View style={[styles.preview, isTablet && styles.previewTablet]}>
                 <View style={[styles.previewIcon, isTablet && styles.previewIconTablet, { backgroundColor: selectedColor + '30' }]}>
                   <Text style={[styles.previewIconText, isTablet && styles.previewIconTextTablet]}>{selectedIcon}</Text>
                 </View>
                 <Text style={[styles.previewName, isTablet && styles.previewNameTablet, { color: selectedColor }]}>
-                  {topicName || 'Kategori Adı'}
+                  {topicName || t('topics.categoryNameLabel')}
                 </Text>
               </View>
             </ScrollView>
@@ -242,7 +244,7 @@ const TopicsScreen: React.FC = () => {
             <TouchableOpacity style={[styles.saveButton, isTablet && styles.saveButtonTablet]} onPress={handleSave}>
               <Ionicons name={editingTopic ? 'refresh' : 'add-circle'} size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
               <Text style={[styles.saveButtonText, isTablet && styles.saveButtonTextTablet]}>
-                {editingTopic ? 'Güncelle' : 'Oluştur'}
+                {editingTopic ? t('topics.update') : t('topics.create')}
               </Text>
             </TouchableOpacity>
           </View>

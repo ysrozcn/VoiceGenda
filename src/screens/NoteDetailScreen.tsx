@@ -19,9 +19,11 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 };
+import { useTranslation } from 'react-i18next';
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
+import { useLanguage } from '../context/LanguageContext';
 import { formatDateTime, formatDuration, formatDurationLong } from '../utils/dateUtils';
 import { generateSummaryFromAudio, generateQuizFromNote, generateMindMapFromNote } from '../services/geminiService';
 import { RootStackParamList } from '../navigation/types';
@@ -31,6 +33,8 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'NoteDetail'>;
 
 const NoteDetailScreen: React.FC = () => {
+  const { t } = useTranslation();
+  const { locale } = useLanguage();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { noteId } = route.params;
@@ -80,7 +84,7 @@ const NoteDetailScreen: React.FC = () => {
   if (!note) {
     return (
       <View style={styles.container}>
-        <Text style={styles.errorText}>Not bulunamadı</Text>
+        <Text style={styles.errorText}>{t('noteDetail.notFound')}</Text>
       </View>
     );
   }
@@ -121,7 +125,7 @@ const NoteDetailScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Ses oynatılırken hata:', error);
-      Alert.alert('Hata', 'Ses dosyası oynatılamadı.');
+      Alert.alert(t('common.error'), t('noteDetail.audioPlayError'));
     }
   };
 
@@ -139,21 +143,21 @@ const NoteDetailScreen: React.FC = () => {
   const handleGenerateSummary = async () => {
     const { allowed, message } = await checkFeature('summaries');
     if (!allowed) {
-      Alert.alert('Limit Aşıldı', message || 'Özet oluşturamazsınız.', [
-        { text: 'Tamam' },
-        { text: 'Premium\'a Geç', onPress: () => navigation.navigate('Subscription') },
+      Alert.alert(t('noteDetail.limitExceeded'), message || t('noteDetail.summaryLimitMessage'), [
+        { text: t('common.ok') },
+        { text: t('noteDetail.goToPremium'), onPress: () => navigation.navigate('Subscription') },
       ]);
       return;
     }
     setIsGeneratingSummary(true);
     try {
-      const summary = await generateSummaryFromAudio(note.audioUri);
+      const summary = await generateSummaryFromAudio(note.audioUri, locale);
       await updateNote({ ...note, summary });
       await recordUsage('summaries');
-      Alert.alert('Başarılı', 'Özet oluşturuldu!');
+      Alert.alert(t('common.success'), t('noteDetail.summarySuccess'));
     } catch (error) {
       console.error('Özet oluşturulurken hata:', error);
-      Alert.alert('Hata', 'Özet oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.');
+      Alert.alert(t('common.error'), t('noteDetail.summaryError'));
     } finally {
       setIsGeneratingSummary(false);
     }
@@ -162,15 +166,15 @@ const NoteDetailScreen: React.FC = () => {
   const handleGenerateQuiz = async () => {
     const count = parseInt(questionCount, 10);
     if (isNaN(count) || count < 1 || count > 20) {
-      Alert.alert('Hata', 'Lütfen 1-20 arasında bir soru sayısı girin.');
+      Alert.alert(t('common.error'), t('noteDetail.quizCountError'));
       return;
     }
 
     const { allowed, message } = await checkFeature('quizzes', count);
     if (!allowed) {
-      Alert.alert('Limit Aşıldı', message || 'Quiz oluşturamazsınız.', [
-        { text: 'Tamam' },
-        { text: 'Premium\'a Geç', onPress: () => navigation.navigate('Subscription') },
+      Alert.alert(t('noteDetail.limitExceeded'), message || t('noteDetail.quizLimitMessage'), [
+        { text: t('common.ok') },
+        { text: t('noteDetail.goToPremium'), onPress: () => navigation.navigate('Subscription') },
       ]);
       return;
     }
@@ -183,7 +187,8 @@ const NoteDetailScreen: React.FC = () => {
         note.audioUri,
         note.summary,
         note.transcription,
-        count
+        count,
+        locale
       );
 
       const newQuiz: Quiz = {
@@ -196,11 +201,11 @@ const NoteDetailScreen: React.FC = () => {
 
       await addQuiz(newQuiz);
       await recordUsage('quizzes');
-      Alert.alert('Başarılı', `${questions.length} soruluk quiz oluşturuldu!`);
+      Alert.alert(t('common.success'), t('noteDetail.quizSuccess', { count: questions.length }));
       navigation.navigate('Quiz', { quizId: newQuiz.id });
     } catch (error) {
       console.error('Quiz oluşturulurken hata:', error);
-      Alert.alert('Hata', 'Quiz oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.');
+      Alert.alert(t('common.error'), t('noteDetail.quizError'));
     } finally {
       setIsGeneratingQuiz(false);
     }
@@ -215,9 +220,9 @@ const NoteDetailScreen: React.FC = () => {
 
     const { allowed, message } = await checkFeature('mindMaps');
     if (!allowed) {
-      Alert.alert('Limit Aşıldı', message || 'Mind map oluşturamazsınız.', [
-        { text: 'Tamam' },
-        { text: 'Premium\'a Geç', onPress: () => navigation.navigate('Subscription') },
+      Alert.alert(t('noteDetail.limitExceeded'), message || t('noteDetail.mindMapLimitMessage'), [
+        { text: t('common.ok') },
+        { text: t('noteDetail.goToPremium'), onPress: () => navigation.navigate('Subscription') },
       ]);
       return;
     }
@@ -228,20 +233,21 @@ const NoteDetailScreen: React.FC = () => {
         note.title,
         note.audioUri,
         note.summary,
-        note.transcription
+        note.transcription,
+        locale
       );
-      
+
       await updateNote({ ...note, mindMap });
       await recordUsage('mindMaps');
-      Alert.alert('Başarılı', 'Beyin haritası oluşturuldu!', [
+      Alert.alert(t('common.success'), t('noteDetail.mindMapSuccess'), [
         {
-          text: 'Görüntüle',
+          text: t('common.view'),
           onPress: () => navigation.navigate('MindMap', { noteId: note.id }),
         },
       ]);
     } catch (error) {
       console.error('Beyin haritası oluşturulurken hata:', error);
-      Alert.alert('Hata', 'Beyin haritası oluşturulurken bir hata oluştu. Lütfen önce özet oluşturun.');
+      Alert.alert(t('common.error'), t('noteDetail.mindMapError'));
     } finally {
       setIsGeneratingMindMap(false);
     }
@@ -249,12 +255,12 @@ const NoteDetailScreen: React.FC = () => {
 
   const handleDeleteNote = () => {
     Alert.alert(
-      'Notu Sil',
-      'Bu notu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.',
+      t('noteDetail.deleteNote'),
+      t('noteDetail.deleteNoteConfirm'),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Sil',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             await deleteNote(noteId);
@@ -316,7 +322,7 @@ const NoteDetailScreen: React.FC = () => {
         <View style={styles.durationInfoContainer}>
           <Ionicons name="mic" size={isTablet ? 18 : 16} color={Colors.textSecondary} />
           <Text style={[styles.durationInfo, isTablet && styles.durationInfoTablet]}>
-            Kayıt süresi: {formatDurationLong(note.duration)}
+            {t('noteDetail.recordingDuration')} {formatDurationLong(note.duration)}
           </Text>
         </View>
 
@@ -324,7 +330,7 @@ const NoteDetailScreen: React.FC = () => {
         <View style={[styles.actionsContainer, isTablet && styles.actionsContainerTablet]}>
           <View style={styles.sectionTitleRow}>
             <Ionicons name="flash" size={isTablet ? 22 : 18} color={Colors.accent} />
-            <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>AI Araçları</Text>
+            <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>{t('noteDetail.aiTools')}</Text>
           </View>
 
           <TouchableOpacity
@@ -341,10 +347,10 @@ const NoteDetailScreen: React.FC = () => {
                 </View>
                 <View style={styles.actionContent}>
                   <Text style={[styles.actionTitle, isTablet && styles.actionTitleTablet]}>
-                    {note.summary ? 'Özeti Yenile' : 'AI Özet Oluştur'}
+                    {note.summary ? t('noteDetail.refreshSummary') : t('noteDetail.createSummary')}
                   </Text>
                   <Text style={[styles.actionDescription, isTablet && styles.actionDescriptionTablet]}>
-                    Ses kaydından detaylı özet ve ana noktalar
+                    {t('noteDetail.summaryFromAudio')}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
@@ -365,9 +371,9 @@ const NoteDetailScreen: React.FC = () => {
                   <Ionicons name="help-circle" size={isTablet ? 28 : 24} color={Colors.primary} />
                 </View>
                 <View style={styles.actionContent}>
-                  <Text style={[styles.actionTitle, isTablet && styles.actionTitleTablet]}>Quiz Oluştur</Text>
+                  <Text style={[styles.actionTitle, isTablet && styles.actionTitleTablet]}>{t('noteDetail.createQuiz')}</Text>
                   <Text style={[styles.actionDescription, isTablet && styles.actionDescriptionTablet]}>
-                    Ders notundan çoktan seçmeli sorular
+                    {t('noteDetail.quizFromNote')}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
@@ -389,10 +395,10 @@ const NoteDetailScreen: React.FC = () => {
                 </View>
                 <View style={styles.actionContent}>
                   <Text style={[styles.actionTitle, isTablet && styles.actionTitleTablet]}>
-                    {note.mindMap ? 'Beyin Haritasını Görüntüle' : 'Beyin Haritası Oluştur'}
+                    {note.mindMap ? t('noteDetail.viewMindMap') : t('noteDetail.createMindMap')}
                   </Text>
                   <Text style={[styles.actionDescription, isTablet && styles.actionDescriptionTablet]}>
-                    {note.mindMap ? 'Düzenlenebilir görsel haritayı aç' : 'İçerikten görsel beyin haritası çıkar'}
+                    {note.mindMap ? t('noteDetail.mindMapOpen') : t('noteDetail.mindMapCreate')}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
@@ -406,11 +412,11 @@ const NoteDetailScreen: React.FC = () => {
           <View style={[styles.summaryContainer, isTablet && styles.summaryContainerTablet]}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="document-text" size={isTablet ? 22 : 18} color={Colors.primary} />
-              <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>Özet</Text>
+              <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>{t('noteDetail.summary')}</Text>
             </View>
 
             <View style={styles.summarySection}>
-              <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>Ana Noktalar</Text>
+              <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>{t('noteDetail.mainPoints')}</Text>
               {note.summary.mainPoints.map((point, index) => (
                 <View key={index} style={styles.mainPointItem}>
                   <Ionicons name="checkmark-circle" size={isTablet ? 18 : 16} color={Colors.primary} style={{ marginTop: 2 }} />
@@ -420,7 +426,7 @@ const NoteDetailScreen: React.FC = () => {
             </View>
 
             <View style={styles.summarySection}>
-              <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>Detaylı Özet</Text>
+              <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>{t('noteDetail.detailedSummary')}</Text>
               <Text style={[styles.detailedSummaryText, isTablet && styles.detailedSummaryTextTablet]}>
                 {note.summary.detailedSummary}
               </Text>
@@ -428,7 +434,7 @@ const NoteDetailScreen: React.FC = () => {
 
             {note.summary.keywords.length > 0 && (
               <View style={styles.summarySection}>
-                <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>Anahtar Kelimeler</Text>
+                <Text style={[styles.summarySubtitle, isTablet && styles.summarySubtitleTablet]}>{t('noteDetail.keywords')}</Text>
                 <View style={styles.keywordsContainer}>
                   {note.summary.keywords.map((keyword, index) => (
                     <View key={index} style={[styles.keywordTag, isTablet && styles.keywordTagTablet]}>
@@ -446,7 +452,7 @@ const NoteDetailScreen: React.FC = () => {
           <View style={[styles.quizzesContainer, isTablet && styles.quizzesContainerTablet]}>
             <View style={styles.sectionTitleRow}>
               <Ionicons name="school" size={isTablet ? 22 : 18} color={Colors.accentSecondary} />
-              <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>Quizler</Text>
+              <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>{t('noteDetail.quizzes')}</Text>
             </View>
             {quizzes.map((quiz) => (
               <TouchableOpacity
@@ -457,7 +463,7 @@ const NoteDetailScreen: React.FC = () => {
                 <View style={styles.quizContent}>
                   <Text style={[styles.quizTitle, isTablet && styles.quizTitleTablet]}>{quiz.title}</Text>
                   <Text style={[styles.quizInfo, isTablet && styles.quizInfoTablet]}>
-                    {quiz.questions.length} soru • {formatDateTime(new Date(quiz.createdAt))}
+                    {quiz.questions.length} {t('noteDetail.questionsCount')} • {formatDateTime(new Date(quiz.createdAt))}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={isTablet ? 24 : 20} color={Colors.textMuted} />
@@ -478,10 +484,10 @@ const NoteDetailScreen: React.FC = () => {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Quiz Oluştur</Text>
+            <Text style={styles.modalTitle}>{t('noteDetail.quizModalTitle')}</Text>
             <Text style={styles.modalDescription}>
-              Kaç soru oluşturmak istiyorsunuz?
-              {!isPremium && ' (Ücretsiz: max 5 soru)'}
+              {t('noteDetail.quizModalDesc')}
+              {!isPremium && t('noteDetail.quizModalFreeHint')}
             </Text>
 
             <TextInput
@@ -498,13 +504,13 @@ const NoteDetailScreen: React.FC = () => {
                 style={styles.modalButtonCancel}
                 onPress={() => setShowQuizModal(false)}
               >
-                <Text style={styles.modalButtonCancelText}>İptal</Text>
+                <Text style={styles.modalButtonCancelText}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalButtonConfirm}
                 onPress={handleGenerateQuiz}
               >
-                <Text style={styles.modalButtonConfirmText}>Oluştur</Text>
+                <Text style={styles.modalButtonConfirmText}>{t('noteDetail.create')}</Text>
               </TouchableOpacity>
             </View>
           </View>

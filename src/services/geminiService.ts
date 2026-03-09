@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { NoteSummary, QuizQuestion, MindMap, MindMapNode, MindMapEdge } from '../types';
+import type { Locale } from '../i18n';
 
 const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
 
@@ -90,12 +91,39 @@ const callGeminiAPI = async (prompt: string, audioBase64?: string): Promise<stri
   return data.candidates[0].content.parts[0].text;
 };
 
+const getLanguageInstruction = (locale: Locale): string =>
+  locale === 'en'
+    ? 'Respond in English only. Output only valid JSON, no extra text.'
+    : 'Türkçe yanıt ver. Sadece JSON döndür, açıklama ekleme';
+
 // Ses dosyasını metne çevir ve özet oluştur
-export const generateSummaryFromAudio = async (audioUri: string): Promise<NoteSummary> => {
+export const generateSummaryFromAudio = async (
+  audioUri: string,
+  locale: Locale = 'tr'
+): Promise<NoteSummary> => {
   try {
     const audioBase64 = await audioToBase64(audioUri);
-    
-    const prompt = `
+    const langInstr = getLanguageInstruction(locale);
+
+    const prompt = locale === 'en'
+      ? `
+Listen to this audio recording and create a detailed summary in the following format.
+Respond strictly in JSON format, nothing else.
+
+Expected JSON format:
+{
+  "mainPoints": ["Main point 1", "Main point 2", "Main point 3"],
+  "detailedSummary": "Detailed summary of the topic. Explain each important topic in separate paragraphs. Include all important points, examples and details mentioned by the speaker.",
+  "keywords": ["keyword 1", "keyword 2", "keyword 3"]
+}
+
+Important rules:
+- mainPoints: at least 3, at most 7 items
+- detailedSummary: at least 200 words
+- keywords: at least 5, at most 10 items
+- ${langInstr}
+`
+      : `
 Bu ses kaydını dinle ve aşağıdaki formatta detaylı bir özet oluştur.
 Yanıtını kesinlikle JSON formatında ver, başka hiçbir şey ekleme.
 
@@ -110,8 +138,7 @@ Beklenen JSON formatı:
 - mainPoints en az 3, en fazla 7 madde olmalı
 - detailedSummary en az 200 kelime olmalı
 - keywords en az 5, en fazla 10 adet olmalı
-- Türkçe yanıt ver
-- Sadece JSON döndür, açıklama ekleme
+- ${langInstr}
 `;
 
     const responseText = await callGeminiAPI(prompt, audioBase64);
@@ -137,11 +164,21 @@ Beklenen JSON formatı:
 };
 
 // Transkripsiyon oluştur
-export const generateTranscription = async (audioUri: string): Promise<string> => {
+export const generateTranscription = async (
+  audioUri: string,
+  locale: Locale = 'tr'
+): Promise<string> => {
   try {
     const audioBase64 = await audioToBase64(audioUri);
-    
-    const prompt = `
+
+    const prompt = locale === 'en'
+      ? `
+Listen to this audio recording and create a full transcript.
+Write exactly what is said, word for word.
+Return only the transcript, no extra explanation.
+Write in English.
+`
+      : `
 Bu ses kaydını dinle ve tam transkriptini oluştur.
 Konuşulanları kelimesi kelimesine yaz.
 Sadece transkripti döndür, başka açıklama ekleme.
@@ -160,10 +197,42 @@ Türkçe olarak yaz.
 export const generateQuizQuestions = async (
   summary: string,
   transcription: string,
-  questionCount: number = 5
+  questionCount: number = 5,
+  locale: Locale = 'tr'
 ): Promise<QuizQuestion[]> => {
   try {
-    const prompt = `
+    const langInstr = getLanguageInstruction(locale);
+
+    const prompt = locale === 'en'
+      ? `
+Based on the following lecture note content, create ${questionCount} multiple choice questions.
+
+CONTENT:
+${summary}
+
+${transcription ? `TRANSCRIPTION:\n${transcription}` : ''}
+
+Respond strictly in JSON format. Example format:
+{
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Question text?",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correctAnswer": 0,
+      "explanation": "Explanation of the correct answer"
+    }
+  ]
+}
+
+Important rules:
+- Each question must have 4 options
+- correctAnswer is 0-3 (A=0, B=1, C=2, D=3)
+- Questions must be directly related to the content
+- Include questions of varying difficulty
+- ${langInstr}
+`
+      : `
 Aşağıdaki ders notu içeriğine dayanarak ${questionCount} adet çoktan seçmeli soru hazırla.
 
 İÇERİK:
@@ -189,8 +258,7 @@ Yanıtını kesinlikle JSON formatında ver. Örnek format:
 - correctAnswer 0-3 arası bir sayı (A=0, B=1, C=2, D=3)
 - Sorular içerikle doğrudan ilgili olmalı
 - Farklı zorluk seviyelerinde sorular olmalı
-- Türkçe yanıt ver
-- Sadece JSON döndür
+- ${langInstr}
 `;
 
     const responseText = await callGeminiAPI(prompt);
@@ -215,22 +283,24 @@ export const generateQuizFromNote = async (
   audioUri: string,
   summary?: NoteSummary,
   transcription?: string,
-  questionCount: number = 5
+  questionCount: number = 5,
+  locale: Locale = 'tr'
 ): Promise<QuizQuestion[]> => {
   if (summary && summary.detailedSummary) {
     return generateQuizQuestions(
       summary.detailedSummary,
       transcription || '',
-      questionCount
+      questionCount,
+      locale
     );
   }
-  
-  // Özet yoksa önce oluştur
-  const newSummary = await generateSummaryFromAudio(audioUri);
+
+  const newSummary = await generateSummaryFromAudio(audioUri, locale);
   return generateQuizQuestions(
     newSummary.detailedSummary,
     transcription || '',
-    questionCount
+    questionCount,
+    locale
   );
 };
 
@@ -238,10 +308,61 @@ export const generateQuizFromNote = async (
 export const generateMindMapFromSummary = async (
   title: string,
   summary: NoteSummary,
-  transcription?: string
+  transcription?: string,
+  locale: Locale = 'tr'
 ): Promise<MindMap> => {
   try {
-    const prompt = `
+    const langInstr = getLanguageInstruction(locale);
+
+    const prompt = locale === 'en'
+      ? `
+Create a detailed mind map from the following lecture note content.
+The mind map should be hierarchical: Center -> Main Branches -> Sub Branches -> Details
+
+CONTENT TITLE: ${title}
+
+MAIN POINTS:
+${summary.mainPoints.map((p, i) => `${i + 1}. ${p}`).join('\n')}
+
+DETAILED SUMMARY:
+${summary.detailedSummary}
+
+KEYWORDS:
+${summary.keywords.join(', ')}
+
+${transcription ? `TRANSCRIPTION:\n${transcription}` : ''}
+
+Respond strictly in JSON format. Example format:
+{
+  "nodes": [
+    { "id": "root", "label": "Main Topic", "type": "root" },
+    { "id": "main1", "label": "Main Branch 1", "type": "main" },
+    { "id": "main2", "label": "Main Branch 2", "type": "main" },
+    { "id": "sub1_1", "label": "Sub Topic 1.1", "type": "sub" },
+    { "id": "sub1_2", "label": "Sub Topic 1.2", "type": "sub" },
+    { "id": "detail1_1_1", "label": "Detail", "type": "detail" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "root", "target": "main1" },
+    { "id": "e2", "source": "root", "target": "main2" },
+    { "id": "e3", "source": "main1", "target": "sub1_1" },
+    { "id": "e4", "source": "main1", "target": "sub1_2" },
+    { "id": "e5", "source": "sub1_1", "target": "detail1_1_1" }
+  ]
+}
+
+Important rules:
+- Root node (type: "root") must be exactly 1 and contain the main topic title
+- Main branches (type: "main") 3-6 items representing main concepts
+- Sub branches (type: "sub") 2-4 per main branch
+- Detail nodes (type: "detail") for important points and examples
+- Total nodes: 15-30
+- Use unique ids (e.g. main1, sub1_1, detail1_1_1)
+- Labels should be short (max 5-6 words)
+- Edges show parent-child relationships
+- ${langInstr}
+`
+      : `
 Aşağıdaki ders notu içeriğinden detaylı bir beyin haritası (mind map) oluştur.
 Beyin haritası hiyerarşik bir yapıda olmalı: Merkez -> Ana Dallar -> Alt Dallar -> Detaylar
 
@@ -286,8 +407,7 @@ Yanıtını kesinlikle JSON formatında ver. Örnek format:
 - Her node için benzersiz id kullan (örn: main1, sub1_1, detail1_1_1)
 - Label'lar kısa ve öz olmalı (max 5-6 kelime)
 - Edge'ler parent-child ilişkisini göstermeli
-- Türkçe yanıt ver
-- Sadece JSON döndür, açıklama ekleme
+- ${langInstr}
 `;
 
     const responseText = await callGeminiAPI(prompt);
@@ -434,13 +554,13 @@ export const generateMindMapFromNote = async (
   title: string,
   audioUri: string,
   summary?: NoteSummary,
-  transcription?: string
+  transcription?: string,
+  locale: Locale = 'tr'
 ): Promise<MindMap> => {
   if (summary && summary.detailedSummary) {
-    return generateMindMapFromSummary(title, summary, transcription);
+    return generateMindMapFromSummary(title, summary, transcription, locale);
   }
-  
-  // Özet yoksa önce oluştur
-  const newSummary = await generateSummaryFromAudio(audioUri);
-  return generateMindMapFromSummary(title, newSummary, transcription);
+
+  const newSummary = await generateSummaryFromAudio(audioUri, locale);
+  return generateMindMapFromSummary(title, newSummary, transcription, locale);
 };

@@ -11,6 +11,7 @@ import {
   OAuthProvider,
   deleteUser,
 } from 'firebase/auth';
+import i18n from '../i18n';
 import { auth, GOOGLE_WEB_CLIENT_ID } from '../services/firebaseConfig';
 import { syncUserProfile } from '../services/userService';
 import { Platform, Alert } from 'react-native';
@@ -27,17 +28,23 @@ try {
   const googleSignIn = require('@react-native-google-signin/google-signin');
   GoogleSignin = googleSignIn.GoogleSignin;
   
-  // iOS için iosClientId de gerekli (GoogleService-Info.plist'ten REVERSED_CLIENT_ID)
-  // Eğer GoogleService-Info.plist yoksa, environment variable'dan oku
+  const webClientId = GOOGLE_WEB_CLIENT_ID || '';
   const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '';
   
-  GoogleSignin.configure({
-    webClientId: GOOGLE_WEB_CLIENT_ID,
-    // iOS için client ID (GoogleService-Info.plist'teki REVERSED_CLIENT_ID)
-    // Eğer boşsa, GoogleService-Info.plist dosyasından otomatik okunur
-    ...(Platform.OS === 'ios' && iosClientId ? { iosClientId } : {}),
-  });
-  isGoogleSignInAvailable = true;
+  // iOS: googleServicesFile veya iosClientId gerekli; yoksa configure etme (crash önlenir)
+  const canConfigure =
+    webClientId &&
+    (Platform.OS !== 'ios' || !!iosClientId);
+  
+  if (canConfigure) {
+    GoogleSignin.configure({
+      webClientId,
+      ...(Platform.OS === 'ios' && iosClientId ? { iosClientId } : {}),
+    });
+    isGoogleSignInAvailable = true;
+  } else if (Platform.OS === 'ios') {
+    console.log('Google Sign-In: iOS için EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID veya GoogleService-Info.plist gerekli.');
+  }
 } catch (e) {
   console.log('Google Sign-In not available (expected in Expo Go)');
 }
@@ -132,8 +139,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const signInWithGoogle = async () => {
     if (!isGoogleSignInAvailable || !GoogleSignin) {
       Alert.alert(
-        'Kullanılamıyor',
-        'Google ile giriş Expo Go\'da çalışmaz. Development build kullanmanız gerekiyor.'
+        i18n.t('auth.unavailable'),
+        i18n.t('auth.googleSignInExpoMessage')
       );
       return;
     }
@@ -170,7 +177,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Apple ile giriş (sadece iOS)
   const signInWithApple = async () => {
     if (Platform.OS !== 'ios') {
-      setError('Apple ile giriş sadece iOS cihazlarda kullanılabilir');
+      setError(i18n.t('auth.appleSignInOnlyIOS'));
       return;
     }
 
@@ -206,7 +213,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     } catch (err: any) {
       console.error('Apple Sign-In Error:', err);
       if (err.code !== 'ERR_CANCELED') {
-        setError('Apple ile giriş yapılamadı');
+        setError(i18n.t('auth.appleSignInFailed'));
       }
       throw err;
     } finally {
@@ -259,43 +266,27 @@ export const useAuth = (): AuthContextType => {
   return context;
 };
 
-// Firebase hata mesajlarını Türkçe'ye çevir
 function getErrorMessage(errorCode: string): string {
-  switch (errorCode) {
-    case 'auth/invalid-email':
-      return 'Geçersiz e-posta adresi';
-    case 'auth/user-disabled':
-      return 'Bu hesap devre dışı bırakılmış';
-    case 'auth/user-not-found':
-      return 'Bu e-posta ile kayıtlı kullanıcı bulunamadı';
-    case 'auth/wrong-password':
-      return 'Hatalı şifre';
-    case 'auth/email-already-in-use':
-      return 'Bu e-posta adresi zaten kullanımda';
-    case 'auth/weak-password':
-      return 'Şifre en az 6 karakter olmalıdır';
-    case 'auth/too-many-requests':
-      return 'Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin';
-    case 'auth/network-request-failed':
-      return 'İnternet bağlantısı yok';
-    case 'auth/requires-recent-login':
-      return 'Bu işlem için yeniden giriş yapmanız gerekiyor';
-    case 'auth/invalid-credential':
-      return 'E-posta veya şifre hatalı';
-    default:
-      return 'Bir hata oluştu. Lütfen tekrar deneyin';
-  }
+  const keyMap: Record<string, string> = {
+    'auth/invalid-email': 'auth.invalidEmail',
+    'auth/user-disabled': 'auth.userDisabled',
+    'auth/user-not-found': 'auth.userNotFound',
+    'auth/wrong-password': 'auth.wrongPassword',
+    'auth/email-already-in-use': 'auth.emailInUse',
+    'auth/weak-password': 'auth.weakPassword',
+    'auth/too-many-requests': 'auth.tooManyRequests',
+    'auth/network-request-failed': 'auth.networkError',
+    'auth/requires-recent-login': 'auth.requiresRecentLogin',
+    'auth/invalid-credential': 'auth.invalidCredential',
+  };
+  return i18n.t(keyMap[errorCode] || 'auth.genericError');
 }
 
 function getGoogleErrorMessage(errorCode: string): string {
-  switch (errorCode) {
-    case 'SIGN_IN_CANCELLED':
-      return 'Giriş iptal edildi';
-    case 'IN_PROGRESS':
-      return 'Giriş işlemi devam ediyor';
-    case 'PLAY_SERVICES_NOT_AVAILABLE':
-      return 'Google Play Hizmetleri kullanılamıyor';
-    default:
-      return 'Google ile giriş yapılamadı';
-  }
+  const keyMap: Record<string, string> = {
+    'SIGN_IN_CANCELLED': 'auth.signInCancelled',
+    'IN_PROGRESS': 'auth.signInProgress',
+    'PLAY_SERVICES_NOT_AVAILABLE': 'auth.playServicesUnavailable',
+  };
+  return i18n.t(keyMap[errorCode] || 'auth.googleSignInFailed');
 }

@@ -12,6 +12,7 @@
       "image": "./assets/icon.png"
     },
     "ios": {
+      "googleServicesFile": "./GoogleService-Info.plist",
       "supportsTablet": true,
       "bundleIdentifier": "com.voicebook.app",
       "buildNumber": "5",

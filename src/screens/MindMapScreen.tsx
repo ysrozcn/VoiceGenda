@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -36,15 +37,15 @@ const NODE_COLORS = [
   '#60a5fa', // Blue
 ];
 
-const NODE_TYPES: Array<{ value: MindMapNode['type']; label: string }> = [
-  { value: 'main', label: 'Ana Dal' },
-  { value: 'sub', label: 'Alt Dal' },
-  { value: 'detail', label: 'Detay' },
-  { value: 'note', label: 'Not' },
-];
-
 const MindMapScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
+  const NODE_TYPES: Array<{ value: MindMapNode['type']; label: string }> = [
+    { value: 'main', label: t('mindmap.mainBranch') },
+    { value: 'sub', label: t('mindmap.subBranch') },
+    { value: 'detail', label: t('mindmap.detail') },
+    { value: 'note', label: t('mindmap.note') },
+  ];
   const route = useRoute<RouteProps>();
   const { noteId } = route.params;
   const { width } = useWindowDimensions();
@@ -148,7 +149,7 @@ const MindMapScreen: React.FC = () => {
 
   const handleAddNewNode = useCallback(() => {
     if (!mindMap || !newNodePosition || !newNodeLabel.trim()) {
-      Alert.alert('Uyarı', 'Lütfen düğüm için bir başlık girin.');
+      Alert.alert(t('common.error'), t('mindmap.nodeTitleRequired'));
       return;
     }
 
@@ -173,7 +174,7 @@ const MindMapScreen: React.FC = () => {
 
   const handleAddNewNote = useCallback(() => {
     if (!mindMap || !newNodePosition || !newNoteText.trim()) {
-      Alert.alert('Uyarı', 'Lütfen not için bir metin girin.');
+      Alert.alert(t('common.error'), t('mindmap.noteTextRequired'));
       return;
     }
 
@@ -224,17 +225,17 @@ const MindMapScreen: React.FC = () => {
 
     // Root node silinemez
     if (selectedNode.type === 'root') {
-      Alert.alert('Uyarı', 'Ana konu silinemez.');
+      Alert.alert(t('common.error'), t('mindmap.rootDeleteWarning'));
       return;
     }
 
     Alert.alert(
-      'Düğümü Sil',
-      `"${selectedNode.label}" düğümünü silmek istediğinizden emin misiniz?`,
+      t('mindmap.deleteNodeTitle'),
+      t('mindmap.deleteNodeConfirmWithLabel', { label: selectedNode.label }),
       [
-        { text: 'İptal', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Sil',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             const updatedNodes = mindMap.nodes.filter((n) => n.id !== selectedNode.id);
@@ -270,10 +271,10 @@ const MindMapScreen: React.FC = () => {
         },
       });
       setHasChanges(false);
-      Alert.alert('Başarılı', 'Beyin haritası kaydedildi.');
+      Alert.alert(t('common.success'), t('mindmap.saveSuccess'));
     } catch (error) {
       console.error('Beyin haritası kaydedilirken hata:', error);
-      Alert.alert('Hata', 'Beyin haritası kaydedilemedi.');
+      Alert.alert(t('common.error'), t('mindmap.saveError'));
     } finally {
       setIsSaving(false);
     }
@@ -282,15 +283,15 @@ const MindMapScreen: React.FC = () => {
   const handleGoBack = useCallback(() => {
     if (hasChanges) {
       Alert.alert(
-        'Kaydedilmemiş Değişiklikler',
-        'Kaydedilmemiş değişiklikler var. Çıkmak istediğinizden emin misiniz?',
+        t('mindmap.unsavedChanges'),
+        t('mindmap.unsavedChangesMessage'),
         [
-          { text: 'İptal', style: 'cancel' },
-          { text: 'Kaydet ve Çık', onPress: async () => {
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('mindmap.saveAndExit'), onPress: async () => {
             await handleSaveMindMap();
             navigation.goBack();
           }},
-          { text: 'Kaydetmeden Çık', style: 'destructive', onPress: () => navigation.goBack() },
+          { text: t('mindmap.exitWithoutSaving'), style: 'destructive', onPress: () => navigation.goBack() },
         ]
       );
     } else {
@@ -303,7 +304,7 @@ const MindMapScreen: React.FC = () => {
       <View style={styles.container}>
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle-outline" size={64} color={Colors.error} />
-          <Text style={styles.errorText}>Not bulunamadı</Text>
+          <Text style={styles.errorText}>{t('noteDetail.notFound')}</Text>
         </View>
       </View>
     );
@@ -314,7 +315,7 @@ const MindMapScreen: React.FC = () => {
       <View style={styles.container}>
         <View style={styles.errorContainer}>
           <Ionicons name="git-branch-outline" size={64} color={Colors.textMuted} />
-          <Text style={styles.errorText}>Beyin haritası bulunamadı</Text>
+          <Text style={styles.errorText}>{t('mindmap.mindMapNotFound')}</Text>
         </View>
       </View>
     );
@@ -333,7 +334,7 @@ const MindMapScreen: React.FC = () => {
             {note.title}
           </Text>
           <Text style={[styles.headerSubtitle, isTablet && styles.headerSubtitleTablet]}>
-            Beyin Haritası
+            {t('mindmap.title')}
           </Text>
         </View>
 
@@ -352,7 +353,7 @@ const MindMapScreen: React.FC = () => {
                 color={hasChanges ? Colors.textPrimary : Colors.success}
               />
               <Text style={[styles.saveButtonText, isTablet && styles.saveButtonTextTablet]}>
-                {hasChanges ? 'Kaydet' : 'Kaydedildi'}
+                {hasChanges ? t('common.save') : t('mindmap.saved')}
               </Text>
             </>
           )}
@@ -364,7 +365,7 @@ const MindMapScreen: React.FC = () => {
         {!isWebViewReady && (
           <View style={styles.loadingOverlay}>
             <ActivityIndicator size="large" color={Colors.primary} />
-            <Text style={styles.loadingText}>Yükleniyor...</Text>
+            <Text style={styles.loadingText}>{t('mindmap.loading')}</Text>
           </View>
         )}
         <MindMapWebView
@@ -394,7 +395,7 @@ const MindMapScreen: React.FC = () => {
           <View style={[styles.modalContent, isTablet && styles.modalContentTablet]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, isTablet && styles.modalTitleTablet]}>
-                Düğümü Düzenle
+                {t('mindmap.editNode')}
               </Text>
               <TouchableOpacity onPress={() => setShowEditModal(false)} style={styles.modalCloseButton}>
                 <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
@@ -403,22 +404,22 @@ const MindMapScreen: React.FC = () => {
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
               {/* Label */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Başlık</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('mindmap.titleLabel')}</Text>
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
                 value={editLabel}
                 onChangeText={setEditLabel}
-                placeholder="Düğüm başlığı..."
+                placeholder={t('mindmap.nodeTitlePlaceholder')}
                 placeholderTextColor={Colors.textMuted}
               />
 
               {/* Notes */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Notlarınız</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('mindmap.yourNotes')}</Text>
               <TextInput
                 style={[styles.textArea, isTablet && styles.textAreaTablet]}
                 value={editNotes}
                 onChangeText={setEditNotes}
-                placeholder="Bu düğüm için notlarınızı ekleyin..."
+                placeholder={t('mindmap.nodeNotesPlaceholder')}
                 placeholderTextColor={Colors.textMuted}
                 multiline
                 numberOfLines={4}
@@ -426,7 +427,7 @@ const MindMapScreen: React.FC = () => {
               />
 
               {/* Color */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Renk</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('topics.color')}</Text>
               <View style={styles.colorGrid}>
                 <TouchableOpacity
                   style={[
@@ -471,10 +472,10 @@ const MindMapScreen: React.FC = () => {
                     color={Colors.textMuted}
                   />
                   <Text style={styles.nodeTypeText}>
-                    {selectedNode.type === 'root' ? 'Ana Konu' :
-                     selectedNode.type === 'main' ? 'Ana Dal' :
-                     selectedNode.type === 'sub' ? 'Alt Dal' :
-                     selectedNode.type === 'note' ? 'Not' : 'Detay'}
+                    {selectedNode.type === 'root' ? t('mindmap.mainTopic') :
+                     selectedNode.type === 'main' ? t('mindmap.mainBranch') :
+                     selectedNode.type === 'sub' ? t('mindmap.subBranch') :
+                     selectedNode.type === 'note' ? t('mindmap.note') : t('mindmap.detail')}
                   </Text>
                 </View>
               )}
@@ -487,7 +488,7 @@ const MindMapScreen: React.FC = () => {
                   onPress={handleDeleteNode}
                 >
                   <Ionicons name="trash-outline" size={isTablet ? 20 : 18} color={Colors.error} />
-                  <Text style={[styles.deleteButtonText, isTablet && styles.deleteButtonTextTablet]}>Sil</Text>
+                  <Text style={[styles.deleteButtonText, isTablet && styles.deleteButtonTextTablet]}>{t('common.delete')}</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
@@ -495,7 +496,7 @@ const MindMapScreen: React.FC = () => {
                 onPress={handleSaveNodeEdit}
               >
                 <Ionicons name="checkmark" size={isTablet ? 22 : 18} color={Colors.textPrimary} />
-                <Text style={[styles.confirmButtonText, isTablet && styles.confirmButtonTextTablet]}>Kaydet</Text>
+                <Text style={[styles.confirmButtonText, isTablet && styles.confirmButtonTextTablet]}>{t('common.save')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -516,7 +517,7 @@ const MindMapScreen: React.FC = () => {
           <View style={[styles.modalContent, isTablet && styles.modalContentTablet]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, isTablet && styles.modalTitleTablet]}>
-                Yeni Düğüm Ekle
+                {t('mindmap.addNewNode')}
               </Text>
               <TouchableOpacity onPress={() => setShowAddNodeModal(false)} style={styles.modalCloseButton}>
                 <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
@@ -525,18 +526,18 @@ const MindMapScreen: React.FC = () => {
 
             <View style={styles.modalBody}>
               {/* Label */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Başlık</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('mindmap.titleLabel')}</Text>
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
                 value={newNodeLabel}
                 onChangeText={setNewNodeLabel}
-                placeholder="Düğüm başlığı girin..."
+                placeholder={t('mindmap.addNodeTitlePlaceholder')}
                 placeholderTextColor={Colors.textMuted}
                 autoFocus
               />
 
               {/* Node Type */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Düğüm Tipi</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('mindmap.nodeType')}</Text>
               <View style={styles.typeGrid}>
                 {NODE_TYPES.map((type) => (
                   <TouchableOpacity
@@ -565,14 +566,14 @@ const MindMapScreen: React.FC = () => {
                 style={[styles.cancelButton, isTablet && styles.cancelButtonTablet]}
                 onPress={() => setShowAddNodeModal(false)}
               >
-                <Text style={[styles.cancelButtonText, isTablet && styles.cancelButtonTextTablet]}>İptal</Text>
+                <Text style={[styles.cancelButtonText, isTablet && styles.cancelButtonTextTablet]}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.confirmButton, isTablet && styles.confirmButtonTablet]}
                 onPress={handleAddNewNode}
               >
                 <Ionicons name="add" size={isTablet ? 22 : 18} color={Colors.textPrimary} />
-                <Text style={[styles.confirmButtonText, isTablet && styles.confirmButtonTextTablet]}>Ekle</Text>
+                <Text style={[styles.confirmButtonText, isTablet && styles.confirmButtonTextTablet]}>{t('common.add')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -593,7 +594,7 @@ const MindMapScreen: React.FC = () => {
           <View style={[styles.modalContent, isTablet && styles.modalContentTablet]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, isTablet && styles.modalTitleTablet]}>
-                Not Ekle
+                {t('mindmap.addNote')}
               </Text>
               <TouchableOpacity onPress={() => setShowAddNoteModal(false)} style={styles.modalCloseButton}>
                 <Ionicons name="close" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
@@ -602,12 +603,12 @@ const MindMapScreen: React.FC = () => {
 
             <View style={styles.modalBody}>
               {/* Note Text */}
-              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>Notunuz</Text>
+              <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('mindmap.yourNotes')}</Text>
               <TextInput
                 style={[styles.textArea, isTablet && styles.textAreaTablet]}
                 value={newNoteText}
                 onChangeText={setNewNoteText}
-                placeholder="Harita üzerine eklemek istediğiniz notu yazın..."
+                placeholder={t('mindmap.addNotePlaceholder')}
                 placeholderTextColor={Colors.textMuted}
                 multiline
                 numberOfLines={4}
@@ -621,14 +622,14 @@ const MindMapScreen: React.FC = () => {
                 style={[styles.cancelButton, isTablet && styles.cancelButtonTablet]}
                 onPress={() => setShowAddNoteModal(false)}
               >
-                <Text style={[styles.cancelButtonText, isTablet && styles.cancelButtonTextTablet]}>İptal</Text>
+                <Text style={[styles.cancelButtonText, isTablet && styles.cancelButtonTextTablet]}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.confirmButton, styles.noteConfirmButton, isTablet && styles.confirmButtonTablet]}
                 onPress={handleAddNewNote}
               >
                 <Ionicons name="create" size={isTablet ? 22 : 18} color={Colors.textPrimary} />
-                <Text style={[styles.confirmButtonText, isTablet && styles.confirmButtonTextTablet]}>Ekle</Text>
+                <Text style={[styles.confirmButtonText, isTablet && styles.confirmButtonTextTablet]}>{t('common.add')}</Text>
               </TouchableOpacity>
             </View>
           </View>

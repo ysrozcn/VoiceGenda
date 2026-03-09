@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -121,6 +122,7 @@ const isExpoGo = (): boolean => {
 };
 
 const SubscriptionScreen: React.FC = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { isPremium, refreshPremium } = usePremium();
   const { width } = useWindowDimensions();
@@ -221,9 +223,9 @@ const SubscriptionScreen: React.FC = () => {
         // 2 saniye bekle (loading animasyonu için)
         await new Promise(resolve => setTimeout(resolve, 2000));
         Alert.alert(
-          'Test Modu',
-          'Expo Go\'da satın alma işlemi simüle edildi. Gerçek satın alma için development veya production build gerekli.',
-          [{ text: 'Tamam' }]
+          t('subscription.testMode'),
+          t('subscription.testModePurchase'),
+          [{ text: t('common.ok') }]
         );
         setPurchasing(null);
         return;
@@ -242,7 +244,7 @@ const SubscriptionScreen: React.FC = () => {
         handlePurchaseCancelled();
         return;
       }
-      Alert.alert('Hata', error?.message || 'Satın alma işlemi başarısız oldu.');
+      Alert.alert(t('common.error'), error?.message || t('subscription.purchaseError'));
     }
   };
 
@@ -259,26 +261,26 @@ const SubscriptionScreen: React.FC = () => {
     }
     
     Alert.alert(
-      'Başarılı! 🎉',
-      'Premium aboneliğiniz aktif edildi. Tüm özelliklere erişebilirsiniz.',
-      [{ text: 'Harika!' }]
+      t('subscription.purchaseSuccess'),
+      t('subscription.purchaseSuccessMessage'),
+      [{ text: t('subscription.awesome') }]
     );
   };
 
   const handlePurchaseError = (error: Error) => {
     setPurchasing(null);
-    Alert.alert('Hata', error.message || 'Satın alma işlemi başarısız oldu.');
+    Alert.alert(t('common.error'), error.message || t('subscription.purchaseError'));
   };
 
   // Kullanıcı satın alımı iptal etti - hata yerine yönlendirme popup'ı
   const handlePurchaseCancelled = () => {
     setPurchasing(null);
     Alert.alert(
-      'Premium\'a Geçin',
-      'Tüm özelliklere erişmek için premium aboneliğe geçebilirsiniz. Sınırsız özet, mind map ve quiz!',
+      t('subscription.goPremium'),
+      t('subscription.goPremiumMessage'),
       [
-        { text: 'Daha Sonra', style: 'cancel' },
-        { text: 'Tekrar Dene', onPress: () => {} },
+        { text: t('subscription.later'), style: 'cancel' },
+        { text: t('quiz.retry'), onPress: () => {} },
       ]
     );
   };
@@ -288,16 +290,16 @@ const SubscriptionScreen: React.FC = () => {
     setPurchasing(null);
     if (!user?.uid) {
       Alert.alert(
-        'Hesap Gerekli',
-        'Satın alımı hesabınıza bağlamak için giriş yapın.',
-        [{ text: 'Tamam' }]
+        t('subscription.accountRequired'),
+        t('subscription.accountRequiredMessage'),
+        [{ text: t('common.ok') }]
       );
       return;
     }
     const accountHasPremium = await getUserPremiumStatus(user.uid);
     if (accountHasPremium) {
       await refreshPremium();
-      Alert.alert('Zaten Premium', 'Hesabınızda premium abonelik aktif.');
+      Alert.alert(t('subscription.alreadyPremium'), t('subscription.alreadyPremiumMessage'));
       return;
     }
     // Hesapta premium yok - cihazda eski Sandbox verisi. Restore dene
@@ -308,7 +310,7 @@ const SubscriptionScreen: React.FC = () => {
         if (Array.isArray(purchases) && purchases.length > 0) {
           await setUserPremium(user.uid);
           await refreshPremium();
-          Alert.alert('Başarılı', 'Cihazdaki satın alım hesabınıza bağlandı.');
+          Alert.alert(t('common.success'), t('subscription.restoreSuccessMessage'));
           return;
         }
       }
@@ -316,9 +318,9 @@ const SubscriptionScreen: React.FC = () => {
       console.warn('[IAP] Restore denemesi:', e);
     }
     Alert.alert(
-      'Satın Alım Bulunamadı',
-      'Bu hesapta premium abonelik yok. Cihazda önceki test satın alımları olabilir.\n\n• "Satın Alımları Geri Yükle" ile deneyin\n• App Store Connect > Sandbox > Clear Purchase History\n• Farklı bir Sandbox hesabı kullanın',
-      [{ text: 'Tamam' }]
+      t('subscription.purchaseNotFound'),
+      t('subscription.purchaseNotFoundMessage'),
+      [{ text: t('common.ok') }]
     );
   };
 
@@ -333,9 +335,9 @@ const SubscriptionScreen: React.FC = () => {
       if (isExpo) {
         await new Promise(resolve => setTimeout(resolve, 1500));
         Alert.alert(
-          'Test Modu',
-          'Expo Go\'da geri yükleme simüle edildi. Gerçek geri yükleme için development veya production build gerekli.',
-          [{ text: 'Tamam' }]
+          t('subscription.testMode'),
+          t('subscription.testModeRestore'),
+          [{ text: t('common.ok') }]
         );
         setLoading(false);
         return;
@@ -360,12 +362,12 @@ const SubscriptionScreen: React.FC = () => {
       }
       
       if (hasSubscription) {
-        Alert.alert('Başarılı', 'Aboneliğiniz geri yüklendi.');
+        Alert.alert(t('common.success'), t('subscription.restoreSuccess'));
       } else {
-        Alert.alert('Bilgi', 'Geri yüklenecek abonelik bulunamadı.');
+        Alert.alert(t('subscription.info'), t('subscription.restoreInfo'));
       }
     } catch (error: any) {
-      Alert.alert('Hata', error?.message || 'Abonelik geri yüklenirken bir hata oluştu.');
+      Alert.alert(t('common.error'), error?.message || t('subscription.restoreError'));
     } finally {
       setLoading(false);
     }
@@ -376,7 +378,7 @@ const SubscriptionScreen: React.FC = () => {
   };
 
   const getPlanName = (type: 'monthly' | 'yearly'): string => {
-    return type === 'monthly' ? 'Aylık' : 'Yıllık';
+    return type === 'monthly' ? t('subscription.monthly') : t('subscription.yearly');
   };
 
   const getSavings = (): number => {
@@ -400,7 +402,7 @@ const SubscriptionScreen: React.FC = () => {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.loadingText}>Planlar yükleniyor...</Text>
+        <Text style={styles.loadingText}>{t('subscription.loadingPlans')}</Text>
       </View>
     );
   }
@@ -423,13 +425,13 @@ const SubscriptionScreen: React.FC = () => {
             <Ionicons name="diamond" size={64} color={Colors.accent} />
           </View>
           <Text style={[styles.premiumTitle, isTablet && styles.premiumTitleTablet]}>
-            Premium Üyesiniz! 🎉
+            {t('subscription.premiumMember')}
           </Text>
           <Text style={[styles.premiumDescription, isTablet && styles.premiumDescriptionTablet]}>
-            Tüm premium özelliklere erişiminiz var. Keyifli kullanımlar!
+            {t('subscription.premiumMemberDesc')}
           </Text>
           <TouchableOpacity style={styles.restoreButton} onPress={handleRestore}>
-            <Text style={styles.restoreButtonText}>Aboneliği Yenile</Text>
+            <Text style={styles.restoreButtonText}>{t('subscription.renewSubscription')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -453,9 +455,9 @@ const SubscriptionScreen: React.FC = () => {
             resizeMode="contain"
           />
         </View>
-        <Text style={[styles.title, isTablet && styles.titleTablet]}>Premium'a Geç</Text>
+        <Text style={[styles.title, isTablet && styles.titleTablet]}>{t('subscription.title')}</Text>
         <Text style={[styles.subtitle, isTablet && styles.subtitleTablet]}>
-          Sınırsız özellikler, sınırsız notlar
+          {t('subscription.unlimitedFeatures')}
         </Text>
       </View>
 
@@ -464,16 +466,16 @@ const SubscriptionScreen: React.FC = () => {
         <View style={styles.featuresHeader}>
           <Ionicons name="sparkles" size={28} color={Colors.accent} />
           <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>
-            Premium Özellikler
+            {t('subscription.premiumFeatures')}
           </Text>
         </View>
         <View style={styles.featuresGrid}>
           {[
-            { icon: 'mic', text: 'Sınırsız ses kaydı' },
-            { icon: 'sparkles', text: 'Sınırsız AI özetleri' },
-            { icon: 'school', text: 'Sınırsız quiz oluşturma' },
-            { icon: 'map', text: 'Gelişmiş mind map özellikleri' },
-            { icon: 'shield-checkmark', text: 'Reklamsız deneyim' },
+            { icon: 'mic', text: t('subscription.unlimitedRecording') },
+            { icon: 'sparkles', text: t('subscription.unlimitedSummaries') },
+            { icon: 'school', text: t('subscription.unlimitedQuiz') },
+            { icon: 'map', text: t('subscription.advancedMindMap') },
+            { icon: 'shield-checkmark', text: t('subscription.adFree') },
           ].map((feature, index) => (
             <View key={index} style={styles.featureItem}>
               <View style={styles.featureIconContainer}>
@@ -493,7 +495,7 @@ const SubscriptionScreen: React.FC = () => {
           {savings > 0 && (
             <View style={styles.savingsBadge}>
               <Text style={styles.savingsText}>
-                Yıllık planda %{savings} tasarruf edin!
+                {t('subscription.savingsBadge', { savings })}
               </Text>
             </View>
           )}
@@ -521,7 +523,7 @@ const SubscriptionScreen: React.FC = () => {
                 {isYearly && savings > 0 && (
                   <View style={styles.popularBadge}>
                     <Ionicons name="star" size={12} color={Colors.textPrimary} />
-                    <Text style={styles.popularBadgeText}>%{savings} Tasarruf</Text>
+                    <Text style={styles.popularBadgeText}>{t('subscription.savingsPercent', { savings })}</Text>
                   </View>
                 )}
 
@@ -536,14 +538,14 @@ const SubscriptionScreen: React.FC = () => {
 
                 <View style={styles.planHeader}>
                   <Text style={[styles.planName, isTablet && styles.planNameTablet]}>
-                    {getPlanName(planType)} Plan
+                    {getPlanName(planType)} {t('subscription.plan')}
                   </Text>
                   <View style={styles.priceContainer}>
                     <Text style={[styles.price, isTablet && styles.priceTablet]}>
-                      {product?.localizedPrice ?? 'Yükleniyor...'}
+                      {product?.localizedPrice ?? t('subscription.loading')}
                     </Text>
                     <Text style={[styles.pricePeriod, isTablet && styles.pricePeriodTablet]}>
-                      /{planType === 'monthly' ? 'ay' : 'yıl'}
+                      /{planType === 'monthly' ? t('subscription.perMonth') : t('subscription.perYear')}
                     </Text>
                   </View>
                 </View>
@@ -576,7 +578,7 @@ const SubscriptionScreen: React.FC = () => {
                           isYearly && styles.purchaseButtonTextFeatured,
                         ]}
                       >
-                        {isYearly ? 'Yıllık Planı Seç' : 'Aylık Planı Seç'}
+                        {isYearly ? t('subscription.selectYearly') : t('subscription.selectMonthly')}
                       </Text>
                       <Ionicons 
                         name="arrow-forward" 
@@ -605,7 +607,7 @@ const SubscriptionScreen: React.FC = () => {
       {/* Restore Button */}
       <TouchableOpacity style={styles.restoreButton} onPress={handleRestore}>
         <Ionicons name="refresh-outline" size={16} color={Colors.textSecondary} />
-        <Text style={styles.restoreButtonText}>Satın Alımları Geri Yükle</Text>
+        <Text style={styles.restoreButtonText}>{t('subscription.restorePurchases')}</Text>
       </TouchableOpacity>
 
       {/* Terms */}

@@ -29,7 +29,7 @@ VoiceBook, sesli notlarınızı organize etmenizi, AI ile özetlemenizi ve ders 
 
 ### Ön Gereksinimler
 - Node.js (v18 veya üzeri)
-- npm veya yarn
+- pnpm (veya npm/yarn)
 - Expo CLI
 - iOS için: Xcode (Mac gerekli)
 - Android için: Android Studio
@@ -39,7 +39,7 @@ VoiceBook, sesli notlarınızı organize etmenizi, AI ile özetlemenizi ve ders 
 1. **Bağımlılıkları yükleyin:**
 ```bash
 cd VoiceBook
-npm install
+pnpm install
 ```
 
 2. **Gemini API Key'i ekleyin:**
@@ -56,32 +56,32 @@ Gemini API anahtarı almak için: https://makersuite.google.com/app/apikey
 
 ```bash
 # Expo development server'ı başlat
-npm start
+pnpm start
 
 # iOS için (Mac gerekli)
-npm run ios
+pnpm run ios
 
 # Android için
-npm run android
+pnpm run android
 ```
 
 ## 📱 Test Etme
 
 ### Expo Go ile Test (Önerilen)
 1. Telefonunuza [Expo Go](https://expo.dev/client) uygulamasını indirin
-2. Terminal'de `npm start` komutunu çalıştırın
+2. Terminal'de `pnpm start` komutunu çalıştırın
 3. Çıkan QR kodu Expo Go ile tarayın
 
 ### Emulator/Simulator ile Test
 
 **iOS Simulator (Mac):**
 ```bash
-npm run ios
+pnpm run ios
 ```
 
 **Android Emulator:**
 ```bash
-npm run android
+pnpm run android
 ```
 
 ### Fiziksel Cihazda Test

@@ -57,7 +57,7 @@ class IAPService {
         console.error('Kontrol edilmesi gerekenler:');
         console.error('1. Pod install yapıldı mı? (cd ios && pod install)');
         console.error('2. Uygulama yeniden build edildi mi?');
-        console.error('3. react-native-iap paketi yüklü mü? (npm list react-native-iap)');
+        console.error('3. react-native-iap paketi yüklü mü? (pnpm list react-native-iap)');
         throw new Error('react-native-iap modülü yüklenemedi. Pod install yapıp uygulamayı yeniden build edin.');
       }
 

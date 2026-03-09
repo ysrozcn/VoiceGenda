@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -21,6 +22,7 @@ import { AuthStackParamList } from '../navigation/types';
 type NavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 
 const LoginScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { signIn, signInWithGoogle, signInWithApple, loading, error, clearError } = useAuth();
   const { width } = useWindowDimensions();
@@ -33,15 +35,15 @@ const LoginScreen: React.FC = () => {
 
   const validateForm = () => {
     if (!email.trim()) {
-      setLocalError('E-posta adresi gerekli');
+      setLocalError(t('auth.emailRequired'));
       return false;
     }
     if (!password) {
-      setLocalError('Şifre gerekli');
+      setLocalError(t('auth.passwordRequired'));
       return false;
     }
     if (password.length < 6) {
-      setLocalError('Şifre en az 6 karakter olmalı');
+      setLocalError(t('auth.passwordMinLength'));
       return false;
     }
     setLocalError('');
@@ -100,7 +102,7 @@ const LoginScreen: React.FC = () => {
             </View>
             <Text style={[styles.title, isTablet && styles.titleTablet]}>VoiceGenda</Text>
             <Text style={[styles.subtitle, isTablet && styles.subtitleTablet]}>
-              Sesli notlarınızı yönetin
+              {t('auth.manageNotes')}
             </Text>
           </View>
 
@@ -116,7 +118,7 @@ const LoginScreen: React.FC = () => {
               />
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
-                placeholder="E-posta"
+                placeholder={t('auth.email')}
                 placeholderTextColor={Colors.textMuted}
                 value={email}
                 onChangeText={(text) => {
@@ -140,7 +142,7 @@ const LoginScreen: React.FC = () => {
               />
               <TextInput
                 style={[styles.input, isTablet && styles.inputTablet]}
-                placeholder="Şifre"
+                placeholder={t('auth.password')}
                 placeholderTextColor={Colors.textMuted}
                 value={password}
                 onChangeText={(text) => {
@@ -179,14 +181,14 @@ const LoginScreen: React.FC = () => {
               {loading ? (
                 <ActivityIndicator color={Colors.textPrimary} />
               ) : (
-                <Text style={styles.buttonText}>Giriş Yap</Text>
+                <Text style={styles.buttonText}>{t('auth.login')}</Text>
               )}
             </TouchableOpacity>
 
             {/* Divider */}
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>veya</Text>
+              <Text style={styles.dividerText}>{t('common.or')}</Text>
               <View style={styles.dividerLine} />
             </View>
 
@@ -197,7 +199,7 @@ const LoginScreen: React.FC = () => {
               disabled={loading}
             >
               <Ionicons name="logo-google" size={20} color="#DB4437" />
-              <Text style={styles.socialButtonText}>Google ile devam et</Text>
+              <Text style={styles.socialButtonText}>{t('auth.continueWithGoogle')}</Text>
             </TouchableOpacity>
 
             {Platform.OS === 'ios' && (
@@ -208,7 +210,7 @@ const LoginScreen: React.FC = () => {
               >
                 <Ionicons name="logo-apple" size={20} color={Colors.textPrimary} />
                 <Text style={[styles.socialButtonText, styles.appleButtonText]}>
-                  Apple ile devam et
+                  {t('auth.continueWithApple')}
                 </Text>
               </TouchableOpacity>
             )}
@@ -216,9 +218,9 @@ const LoginScreen: React.FC = () => {
 
           {/* Register Link */}
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Hesabınız yok mu? </Text>
+            <Text style={styles.footerText}>{t('auth.noAccount')}</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-              <Text style={styles.footerLink}>Kayıt Ol</Text>
+              <Text style={styles.footerLink}>{t('auth.register')}</Text>
             </TouchableOpacity>
           </View>
         </View>

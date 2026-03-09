@@ -1,7 +1,10 @@
-import React, { useState, useEffect, ErrorInfo } from 'react';
+import './src/i18n';
+import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, Text } from 'react-native';
 import { AppProvider, useApp } from './src/context/AppContext';
+import { LanguageProvider } from './src/context/LanguageContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { PremiumProvider } from './src/context/PremiumContext';
 import AppNavigator from './src/navigation/AppNavigator';
@@ -11,6 +14,7 @@ import { isOnboardingComplete } from './src/utils/storage';
 import { Colors } from './src/constants/colors';
 
 const AppContent: React.FC = () => {
+  const { t } = useTranslation();
   const { state } = useApp();
   const { user, loading: authLoading } = useAuth();
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
@@ -19,7 +23,7 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     checkOnboarding().catch((err) => {
       console.error('Onboarding check error:', err);
-      setError('Uygulama başlatılamadı. Lütfen tekrar deneyin.');
+      setError('app.startupError');
     });
   }, []);
 
@@ -42,15 +46,15 @@ const AppContent: React.FC = () => {
   if (error) {
     return (
       <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>{error}</Text>
-        <Text style={styles.errorSubtext}>Lütfen uygulamayı kapatıp tekrar açın.</Text>
+        <Text style={styles.errorText}>{t(error)}</Text>
+        <Text style={styles.errorSubtext}>{t('app.restartHint')}</Text>
       </View>
     );
   }
 
   // Loading state
   if (showOnboarding === null || state.isLoading || authLoading) {
-    return <LoadingScreen message="VoiceGenda yükleniyor..." />;
+    return <LoadingScreen message={t('app.loadingVoiceGenda')} />;
   }
 
   // Onboarding (sadece giriş yapmamış kullanıcılar için)
@@ -65,12 +69,14 @@ const AppContent: React.FC = () => {
 export default function App() {
   return (
     <AuthProvider>
+      <LanguageProvider>
       <AppProvider>
         <PremiumProvider>
           <StatusBar style="light" />
           <AppContent />
         </PremiumProvider>
       </AppProvider>
+      </LanguageProvider>
     </AuthProvider>
   );
 }

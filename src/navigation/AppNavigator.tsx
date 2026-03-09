@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -59,6 +60,7 @@ const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, l
 );
 
 const MainTabs: React.FC = () => {
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
   
@@ -88,7 +90,7 @@ const MainTabs: React.FC = () => {
         component={HomeScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconName="home-outline" iconNameFocused="home" label="Ana Sayfa" isTablet={isTablet} />
+            <TabIcon focused={focused} iconName="home-outline" iconNameFocused="home" label={t('tabs.home')} isTablet={isTablet} />
           ),
         }}
       />
@@ -97,7 +99,7 @@ const MainTabs: React.FC = () => {
         component={CalendarScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconName="calendar-outline" iconNameFocused="calendar" label="Ajanda" isTablet={isTablet} />
+            <TabIcon focused={focused} iconName="calendar-outline" iconNameFocused="calendar" label={t('tabs.calendar')} isTablet={isTablet} />
           ),
         }}
       />
@@ -106,7 +108,7 @@ const MainTabs: React.FC = () => {
         component={TopicsScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconName="folder-outline" iconNameFocused="folder" label="Kategoriler" isTablet={isTablet} />
+            <TabIcon focused={focused} iconName="folder-outline" iconNameFocused="folder" label={t('tabs.topics')} isTablet={isTablet} />
           ),
         }}
       />
@@ -115,7 +117,7 @@ const MainTabs: React.FC = () => {
         component={ProfileScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconName="person-outline" iconNameFocused="person" label="Profil" isTablet={isTablet} />
+            <TabIcon focused={focused} iconName="person-outline" iconNameFocused="person" label={t('tabs.profile')} isTablet={isTablet} />
           ),
         }}
       />
@@ -141,6 +143,7 @@ const AuthNavigator: React.FC = () => {
 
 // Main Navigator - Giriş yapmış kullanıcılar için
 const MainNavigator: React.FC = () => {
+  const { t } = useTranslation();
   return (
     <Stack.Navigator
       screenOptions={{
@@ -180,7 +183,7 @@ const MainNavigator: React.FC = () => {
         component={SubscriptionScreen}
         options={{
           headerShown: true,
-          headerTitle: 'Premium Abonelik',
+          headerTitle: t('subscription.headerTitle'),
           headerStyle: {
             backgroundColor: Colors.backgroundSecondary,
           },
@@ -198,12 +201,13 @@ const MainNavigator: React.FC = () => {
 // Loading Screen - Using the shared LoadingScreen component
 
 const AppNavigator: React.FC = () => {
+  const { t } = useTranslation();
   const { user, loading } = useAuth();
 
   return (
     <NavigationContainer>
       {loading ? (
-        <LoadingScreen message="Yükleniyor..." />
+        <LoadingScreen message={t('common.loading')} />
       ) : user ? (
         <MainNavigator />
       ) : (
