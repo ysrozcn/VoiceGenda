@@ -45,7 +45,7 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
     try {
       setLoading(true);
       const [premium, monthlyUsage] = await Promise.all([
-        getUserPremiumStatus(user.uid),
+        getUserPremiumStatus(user.uid, user.email),
         getMonthlyUsage(user.uid),
       ]);
       setIsPremium(premium);

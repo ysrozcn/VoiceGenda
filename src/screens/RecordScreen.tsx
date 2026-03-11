@@ -27,6 +27,7 @@ const generateId = (): string => {
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { formatDuration } from '../utils/dateUtils';
+import { MAX_RECORDING_DURATION_SEC, getAudioDuration } from '../utils/audioUtils';
 import { RootStackParamList } from '../navigation/types';
 import { RecordingStatus, VoiceNote } from '../types';
 
@@ -60,6 +61,44 @@ const RecordScreen: React.FC = () => {
       }
     };
   }, []);
+
+  // 60 dakika limiti: otomatik durdur
+  const maxDurationReachedRef = useRef(false);
+  useEffect(() => {
+    if (
+      recordingStatus === 'recording' &&
+      duration >= MAX_RECORDING_DURATION_SEC &&
+      recordingRef.current &&
+      !maxDurationReachedRef.current
+    ) {
+      maxDurationReachedRef.current = true;
+      const recording = recordingRef.current;
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      recording.stopAndUnloadAsync().then(async () => {
+        const uri = recording.getURI?.();
+        recordingRef.current = null;
+        if (uri) {
+          const fileName = `recording_${Date.now()}.m4a`;
+          const documentDir = (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
+          if (documentDir) {
+            const newUri = documentDir + fileName;
+            await FileSystem.copyAsync({ from: uri, to: newUri });
+            setAudioUri(newUri);
+            setDuration(MAX_RECORDING_DURATION_SEC);
+            setRecordingStatus('stopped');
+            Alert.alert(
+              t('record.maxDurationReached'),
+              t('record.maxDurationMessage'),
+              [{ text: t('common.ok') }]
+            );
+          }
+        }
+      });
+    }
+  }, [duration, recordingStatus, t]);
 
   useEffect(() => {
     if (recordingStatus === 'recording') {
@@ -117,11 +156,12 @@ const RecordScreen: React.FC = () => {
 
       console.log('Kayıt başarıyla başlatıldı');
       recordingRef.current = recording;
+      maxDurationReachedRef.current = false;
       setRecordingStatus('recording');
       setDuration(0);
 
       timerRef.current = setInterval(() => {
-        setDuration((prev) => prev + 1);
+        setDuration((prev) => Math.min(prev + 1, MAX_RECORDING_DURATION_SEC));
       }, 1000);
     } catch (error: any) {
       console.error('Kayıt başlatılırken hata:', error);
@@ -149,7 +189,7 @@ const RecordScreen: React.FC = () => {
       await recordingRef.current.startAsync();
       setRecordingStatus('recording');
       timerRef.current = setInterval(() => {
-        setDuration((prev) => prev + 1);
+        setDuration((prev) => Math.min(prev + 1, MAX_RECORDING_DURATION_SEC));
       }, 1000);
     }
   };
@@ -197,7 +237,6 @@ const RecordScreen: React.FC = () => {
         
         // Dosyayı kalıcı dizine kopyala
         const fileName = `imported_${Date.now()}_${asset.name}`;
-        // expo-file-system v19 legacy API kullanımı
         const documentDir = (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
         if (!documentDir) {
           throw new Error('Document directory bulunamadı');
@@ -207,6 +246,12 @@ const RecordScreen: React.FC = () => {
         
         setAudioUri(newUri);
         setRecordingStatus('stopped');
+        
+        // Süreyi dosyadan al
+        const fileDuration = await getAudioDuration(newUri);
+        if (fileDuration > 0) {
+          setDuration(fileDuration);
+        }
         
         // Dosya adından başlık öner
         const suggestedTitle = asset.name.replace(/\.[^/.]+$/, '');

@@ -1,6 +1,13 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { NoteSummary, QuizQuestion, MindMap, MindMapNode, MindMapEdge } from '../types';
 import type { Locale } from '../i18n';
+import {
+  getAudioDuration,
+  splitAudioIntoChunks,
+  cleanupChunkFiles,
+  AUDIO_CHUNK_DURATION_SEC,
+  MAX_RECORDING_DURATION_SEC,
+} from '../utils/audioUtils';
 
 const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
 
@@ -17,6 +24,23 @@ interface GeminiResponse {
     };
   }>;
 }
+
+// URI'den MIME type türet (farklı ses formatları için)
+const getMimeTypeFromUri = (uri: string): string => {
+  const extMatch = uri.match(/\.([a-zA-Z0-9]+)(?:\?.*)?$/);
+  const ext = extMatch ? extMatch[1].toLowerCase() : '';
+  const mimeMap: Record<string, string> = {
+    m4a: 'audio/mp4',
+    mp4: 'audio/mp4',
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    webm: 'audio/webm',
+    ogg: 'audio/ogg',
+    flac: 'audio/flac',
+    aac: 'audio/x-aac',
+  };
+  return mimeMap[ext] || 'audio/mp4';
+};
 
 // Ses dosyasını base64'e çevir
 const audioToBase64 = async (audioUri: string): Promise<string> => {
@@ -41,7 +65,11 @@ const audioToBase64 = async (audioUri: string): Promise<string> => {
 };
 
 // Gemini API'ye istek gönder
-const callGeminiAPI = async (prompt: string, audioBase64?: string): Promise<string> => {
+const callGeminiAPI = async (
+  prompt: string,
+  audioBase64?: string,
+  audioUri?: string
+): Promise<string> => {
   if (!GEMINI_API_KEY) {
     throw new Error('Gemini API anahtarı bulunamadı. Lütfen .env dosyasında EXPO_PUBLIC_GEMINI_API_KEY değişkenini tanımlayın.');
   }
@@ -49,9 +77,10 @@ const callGeminiAPI = async (prompt: string, audioBase64?: string): Promise<stri
   const parts: any[] = [{ text: prompt }];
   
   if (audioBase64) {
+    const mimeType = audioUri ? getMimeTypeFromUri(audioUri) : 'audio/mp4';
     parts.unshift({
       inline_data: {
-        mime_type: 'audio/mp4',
+        mime_type: mimeType,
         data: audioBase64,
       },
     });
@@ -96,17 +125,167 @@ const getLanguageInstruction = (locale: Locale): string =>
     ? 'Respond in English only. Output only valid JSON, no extra text.'
     : 'Türkçe yanıt ver. Sadece JSON döndür, açıklama ekleme';
 
-// Ses dosyasını metne çevir ve özet oluştur
+// Tek parça ses için özet oluştur (parça bilgisi ile)
+const processChunkSummary = async (
+  audioBase64: string,
+  chunkUri: string,
+  chunkIndex: number,
+  totalChunks: number,
+  locale: Locale
+): Promise<{ mainPoints: string[]; detailedSummary: string; keywords: string[] }> => {
+  const langInstr = getLanguageInstruction(locale);
+  const partInfo =
+    locale === 'en'
+      ? `This is part ${chunkIndex + 1} of ${totalChunks} of a longer recording. Extract the content of this segment.`
+      : `Bu kaydın ${chunkIndex + 1}/${totalChunks} parçasıdır. Bu bölümün içeriğini çıkar.`;
+
+  const prompt =
+    locale === 'en'
+      ? `
+${partInfo}
+
+Listen to this audio segment and create a summary in the following format.
+Respond strictly in JSON format, nothing else.
+
+Expected JSON format:
+{
+  "mainPoints": ["Main point 1", "Main point 2"],
+  "detailedSummary": "Summary of this segment. Include important points and details.",
+  "keywords": ["keyword 1", "keyword 2"]
+}
+
+Important rules:
+- mainPoints: 2-5 items for this segment
+- detailedSummary: 80-150 words for this segment
+- keywords: 3-8 items
+- ${langInstr}
+`
+      : `
+${partInfo}
+
+Bu ses parçasını dinle ve aşağıdaki formatta özet oluştur.
+Yanıtını kesinlikle JSON formatında ver.
+
+Beklenen JSON formatı:
+{
+  "mainPoints": ["Ana nokta 1", "Ana nokta 2"],
+  "detailedSummary": "Bu bölümün özeti. Önemli noktaları ve detayları içer.",
+  "keywords": ["anahtar kelime 1", "anahtar kelime 2"]
+}
+
+Önemli kurallar:
+- mainPoints: bu bölüm için 2-5 madde
+- detailedSummary: bu bölüm için 80-150 kelime
+- keywords: 3-8 adet
+- ${langInstr}
+`;
+
+  const responseText = await callGeminiAPI(prompt, audioBase64, chunkUri);
+  const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error('JSON formatında yanıt alınamadı');
+  const data = JSON.parse(jsonMatch[0]);
+  return {
+    mainPoints: data.mainPoints || [],
+    detailedSummary: data.detailedSummary || '',
+    keywords: data.keywords || [],
+  };
+};
+
+// Parça özetlerini bağlamı koruyarak birleştir
+const combineChunkSummaries = async (
+  chunkSummaries: Array<{ mainPoints: string[]; detailedSummary: string; keywords: string[] }>,
+  locale: Locale
+): Promise<NoteSummary> => {
+  const langInstr = getLanguageInstruction(locale);
+  const combinedPrompt =
+    locale === 'en'
+      ? `
+The following are summaries from consecutive parts of a single long recording.
+Merge them into ONE coherent summary. Preserve context, flow and logical connections between parts.
+Avoid repetition. Create a unified narrative.
+
+PART SUMMARIES:
+${chunkSummaries
+  .map(
+    (s, i) =>
+      `--- Part ${i + 1} ---\nMain points: ${s.mainPoints.join('; ')}\nSummary: ${s.detailedSummary}\nKeywords: ${s.keywords.join(', ')}`
+  )
+  .join('\n\n')}
+
+Respond strictly in JSON format:
+{
+  "mainPoints": ["Merged main point 1", "Merged main point 2", ...],
+  "detailedSummary": "Unified detailed summary (200+ words) that flows naturally across all parts.",
+  "keywords": ["keyword1", "keyword2", ...]
+}
+
+Rules:
+- mainPoints: 3-7 items total, deduplicated
+- detailedSummary: at least 200 words, coherent flow
+- keywords: 5-10 items, deduplicated
+- ${langInstr}
+`
+      : `
+Aşağıdakiler tek bir uzun kaydın ardışık parçalarından alınan özetlerdir.
+Bunları TEK tutarlı özette birleştir. Bağlamı, akışı ve parçalar arası mantıksal bağlantıları koru.
+Tekrarlardan kaçın. Birleşik bir anlatı oluştur.
+
+PARÇA ÖZETLERİ:
+${chunkSummaries
+  .map(
+    (s, i) =>
+      `--- Parça ${i + 1} ---\nAna noktalar: ${s.mainPoints.join('; ')}\nÖzet: ${s.detailedSummary}\nAnahtar kelimeler: ${s.keywords.join(', ')}`
+  )
+  .join('\n\n')}
+
+Yanıtını kesinlikle JSON formatında ver:
+{
+  "mainPoints": ["Birleşik ana nokta 1", "Birleşik ana nokta 2", ...],
+  "detailedSummary": "Tüm parçaları kapsayan, doğal akışlı birleşik özet (200+ kelime).",
+  "keywords": ["kelime1", "kelime2", ...]
+}
+
+Kurallar:
+- mainPoints: toplam 3-7 madde, tekrarsız
+- detailedSummary: en az 200 kelime, tutarlı akış
+- keywords: 5-10 adet, tekrarsız
+- ${langInstr}
+`;
+
+  const responseText = await callGeminiAPI(combinedPrompt);
+  const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error('JSON formatında yanıt alınamadı');
+  const data = JSON.parse(jsonMatch[0]);
+  return {
+    mainPoints: data.mainPoints || [],
+    detailedSummary: data.detailedSummary || '',
+    keywords: data.keywords || [],
+    generatedAt: new Date(),
+  };
+};
+
+// Ses dosyasını metne çevir ve özet oluştur (parçalı işleme destekli)
 export const generateSummaryFromAudio = async (
   audioUri: string,
   locale: Locale = 'tr'
 ): Promise<NoteSummary> => {
   try {
-    const audioBase64 = await audioToBase64(audioUri);
-    const langInstr = getLanguageInstruction(locale);
+    const durationSec = await getAudioDuration(audioUri);
+    if (durationSec > MAX_RECORDING_DURATION_SEC) {
+      throw new Error(
+        locale === 'en'
+          ? 'Recording exceeds 60 minutes. Please use shorter recordings.'
+          : 'Kayıt 60 dakikayı aşıyor. Lütfen daha kısa kayıtlar kullanın.'
+      );
+    }
 
-    const prompt = locale === 'en'
-      ? `
+    // 25 dakikadan kısa: tek seferde işle
+    if (durationSec <= AUDIO_CHUNK_DURATION_SEC) {
+      const audioBase64 = await audioToBase64(audioUri);
+      const langInstr = getLanguageInstruction(locale);
+      const prompt =
+        locale === 'en'
+          ? `
 Listen to this audio recording and create a detailed summary in the following format.
 Respond strictly in JSON format, nothing else.
 
@@ -123,7 +302,7 @@ Important rules:
 - keywords: at least 5, at most 10 items
 - ${langInstr}
 `
-      : `
+          : `
 Bu ses kaydını dinle ve aşağıdaki formatta detaylı bir özet oluştur.
 Yanıtını kesinlikle JSON formatında ver, başka hiçbir şey ekleme.
 
@@ -141,52 +320,120 @@ Beklenen JSON formatı:
 - ${langInstr}
 `;
 
-    const responseText = await callGeminiAPI(prompt, audioBase64);
-    
-    // JSON'u parse et
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      throw new Error('JSON formatında yanıt alınamadı');
+      const responseText = await callGeminiAPI(prompt, audioBase64, audioUri);
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error('JSON formatında yanıt alınamadı');
+      const summaryData = JSON.parse(jsonMatch[0]);
+      return {
+        mainPoints: summaryData.mainPoints || [],
+        detailedSummary: summaryData.detailedSummary || '',
+        keywords: summaryData.keywords || [],
+        generatedAt: new Date(),
+      };
     }
-    
-    const summaryData = JSON.parse(jsonMatch[0]);
-    
-    return {
-      mainPoints: summaryData.mainPoints || [],
-      detailedSummary: summaryData.detailedSummary || '',
-      keywords: summaryData.keywords || [],
-      generatedAt: new Date(),
-    };
+
+    // 25 dakikadan uzun: parçalara böl, işle, birleştir
+    const chunkUris = await splitAudioIntoChunks(audioUri, durationSec);
+    if (!chunkUris || chunkUris.length === 0) {
+      throw new Error(
+        locale === 'en'
+          ? 'Could not split long recording. Please try a shorter recording or ensure the app is up to date.'
+          : 'Uzun kayıt bölünemedi. Lütfen daha kısa kayıt deneyin veya uygulamayı güncelleyin.'
+      );
+    }
+
+    try {
+      const chunkSummaries: Array<{
+        mainPoints: string[];
+        detailedSummary: string;
+        keywords: string[];
+      }> = [];
+
+      for (let i = 0; i < chunkUris.length; i++) {
+        const chunkBase64 = await audioToBase64(chunkUris[i]);
+        const chunkSummary = await processChunkSummary(
+          chunkBase64,
+          chunkUris[i],
+          i,
+          chunkUris.length,
+          locale
+        );
+        chunkSummaries.push(chunkSummary);
+      }
+
+      const combined = await combineChunkSummaries(chunkSummaries, locale);
+      return combined;
+    } finally {
+      await cleanupChunkFiles(chunkUris);
+    }
   } catch (error) {
     console.error('Özet oluşturulurken hata:', error);
     throw error;
   }
 };
 
-// Transkripsiyon oluştur
+// Transkripsiyon oluştur (parçalı işleme destekli)
 export const generateTranscription = async (
   audioUri: string,
   locale: Locale = 'tr'
 ): Promise<string> => {
   try {
-    const audioBase64 = await audioToBase64(audioUri);
+    const durationSec = await getAudioDuration(audioUri);
+    if (durationSec > MAX_RECORDING_DURATION_SEC) {
+      throw new Error(
+        locale === 'en'
+          ? 'Recording exceeds 60 minutes. Please use shorter recordings.'
+          : 'Kayıt 60 dakikayı aşıyor. Lütfen daha kısa kayıtlar kullanın.'
+      );
+    }
 
-    const prompt = locale === 'en'
-      ? `
+    const prompt =
+      locale === 'en'
+        ? `
 Listen to this audio recording and create a full transcript.
 Write exactly what is said, word for word.
 Return only the transcript, no extra explanation.
 Write in English.
 `
-      : `
+        : `
 Bu ses kaydını dinle ve tam transkriptini oluştur.
 Konuşulanları kelimesi kelimesine yaz.
 Sadece transkripti döndür, başka açıklama ekleme.
 Türkçe olarak yaz.
 `;
 
-    const transcription = await callGeminiAPI(prompt, audioBase64);
-    return transcription.trim();
+    if (durationSec <= AUDIO_CHUNK_DURATION_SEC) {
+      const audioBase64 = await audioToBase64(audioUri);
+      const transcription = await callGeminiAPI(prompt, audioBase64, audioUri);
+      return transcription.trim();
+    }
+
+    const chunkUris = await splitAudioIntoChunks(audioUri, durationSec);
+    if (!chunkUris || chunkUris.length === 0) {
+      throw new Error(
+        locale === 'en'
+          ? 'Could not split long recording for transcription.'
+          : 'Uzun kayıt transkript için bölünemedi.'
+      );
+    }
+
+    try {
+      const parts: string[] = [];
+      const chunkPrompt =
+        locale === 'en'
+          ? `Listen to this audio segment (part of a longer recording) and create a full transcript. Write exactly what is said, word for word. Return only the transcript.`
+          : `Bu ses parçasını (uzun kaydın bir bölümü) dinle ve tam transkriptini oluştur. Konuşulanları kelimesi kelimesine yaz. Sadece transkripti döndür.`;
+
+      for (const chunkUri of chunkUris) {
+        const chunkBase64 = await audioToBase64(chunkUri);
+        const part = await callGeminiAPI(chunkPrompt, chunkBase64, chunkUri);
+        parts.push(part.trim());
+      }
+
+      return parts.join('\n\n');
+    } finally {
+      await cleanupChunkFiles(chunkUris);
+    }
   } catch (error) {
     console.error('Transkripsiyon oluşturulurken hata:', error);
     throw error;

@@ -9,6 +9,10 @@ import {
   updateDoc,
   serverTimestamp,
   Timestamp,
+  collection,
+  query,
+  where,
+  getDocs,
 } from 'firebase/firestore';
 import { db } from './firebaseConfig';
 
@@ -37,24 +41,52 @@ export interface MonthlyUsage {
 }
 
 /**
- * Kullanıcının premium durumunu Firestore'dan al
+ * Kullanıcının premium durumunu Firestore'dan al.
+ * Önce userId ile kontrol eder, bulunamazsa email ile fallback yapar.
  */
-export async function getUserPremiumStatus(userId: string): Promise<boolean> {
+export async function getUserPremiumStatus(
+  userId: string,
+  userEmail?: string | null
+): Promise<boolean> {
   try {
     if (!userId) return false;
+
+    // 1. Önce userId ile kontrol et
     const userRef = doc(db, 'users', userId);
     const snapshot = await getDoc(userRef);
     const data = snapshot.data();
-    if (!data?.isPremium) return false;
-
-    // Süre dolmuş mu kontrol et
-    if (data.premiumExpiresAt) {
-      const expiresAt = data.premiumExpiresAt instanceof Timestamp
-        ? data.premiumExpiresAt.toDate()
-        : new Date(data.premiumExpiresAt);
-      if (expiresAt < new Date()) return false;
+    if (data?.isPremium) {
+      if (data.premiumExpiresAt) {
+        const expiresAt = data.premiumExpiresAt instanceof Timestamp
+          ? data.premiumExpiresAt.toDate()
+          : new Date(data.premiumExpiresAt);
+        if (expiresAt < new Date()) return false;
+      }
+      return true;
     }
-    return true;
+
+    // 2. userId'de premium yoksa, email ile fallback (profil güncellemesi sonrası kayıp önleme)
+    if (userEmail && userEmail.trim()) {
+      const usersRef = collection(db, 'users');
+      const q = query(
+        usersRef,
+        where('email', '==', userEmail.trim())
+      );
+      const emailSnapshot = await getDocs(q);
+      for (const docSnap of emailSnapshot.docs) {
+        const d = docSnap.data();
+        if (d?.isPremium) {
+          if (d.premiumExpiresAt) {
+            const expiresAt = d.premiumExpiresAt instanceof Timestamp
+              ? d.premiumExpiresAt.toDate()
+              : new Date(d.premiumExpiresAt);
+            if (expiresAt < new Date()) continue;
+          }
+          return true;
+        }
+      }
+    }
+    return false;
   } catch (error) {
     console.error('[Premium] getUserPremiumStatus hatası:', error);
     return false;

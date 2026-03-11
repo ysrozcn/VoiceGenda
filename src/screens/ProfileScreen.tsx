@@ -238,37 +238,16 @@ const ProfileScreen: React.FC = () => {
           {t('profile.account')}
         </Text>
         
-        <TouchableOpacity style={styles.menuItem}>
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('EditProfile')}
+        >
           <View style={styles.menuItemLeft}>
             <View style={[styles.menuIconContainer, { backgroundColor: Colors.info + '20' }]}>
               <Ionicons name="person-outline" size={20} color={Colors.info} />
             </View>
             <Text style={[styles.menuItemText, isTablet && styles.menuItemTextTablet]}>
               {t('profile.editProfile')}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.menuItem}>
-          <View style={styles.menuItemLeft}>
-            <View style={[styles.menuIconContainer, { backgroundColor: Colors.warning + '20' }]}>
-              <Ionicons name="notifications-outline" size={20} color={Colors.warning} />
-            </View>
-            <Text style={[styles.menuItemText, isTablet && styles.menuItemTextTablet]}>
-              {t('profile.notifications')}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.menuItem}>
-          <View style={styles.menuItemLeft}>
-            <View style={[styles.menuIconContainer, { backgroundColor: Colors.success + '20' }]}>
-              <Ionicons name="shield-checkmark-outline" size={20} color={Colors.success} />
-            </View>
-            <Text style={[styles.menuItemText, isTablet && styles.menuItemTextTablet]}>
-              {t('profile.privacy')}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />

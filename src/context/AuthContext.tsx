@@ -59,6 +59,7 @@ interface AuthContextType {
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  updateProfile: (displayName: string) => Promise<void>;
   clearError: () => void;
 }
 
@@ -221,6 +222,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  // Profil güncelle (display name)
+  const updateProfileHandler = async (displayName: string) => {
+    try {
+      if (user) {
+        await updateProfile(user, { displayName: displayName.trim() });
+      }
+    } catch (err: any) {
+      setError(getErrorMessage(err.code));
+      throw err;
+    }
+  };
+
   // Hesabı sil
   const deleteAccount = async () => {
     try {
@@ -250,6 +263,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         signInWithGoogle,
         signInWithApple,
         deleteAccount,
+        updateProfile: updateProfileHandler,
         clearError,
       }}
     >

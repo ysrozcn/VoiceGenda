@@ -39,7 +39,9 @@
   },
   "calendar": {
     "title": "Ajanda",
-    "noNotesToday": "Bu gün için not yok"
+    "noNotesToday": "Bu gün için not yok",
+    "collapseNotes": "Takvimi göster",
+    "showNotes": "Notları göster"
   },
   "topics": {
     "title": "Kategoriler",
@@ -78,8 +80,11 @@
     "statistics": "İstatistikler",
     "account": "Hesap",
     "editProfile": "Profil Düzenle",
-    "notifications": "Bildirimler",
-    "privacy": "Gizlilik",
+    "displayName": "Görünen ad",
+    "displayNamePlaceholder": "Adınızı girin",
+    "editProfileHint": "Bu ad uygulama genelinde görüntülenecektir.",
+    "editProfileNameRequired": "Lütfen bir ad girin.",
+    "editProfileError": "Profil güncellenirken bir hata oluştu.",
     "signOut": "Çıkış Yap",
     "signingOut": "Çıkış yapılıyor...",
     "deleteAccount": "Hesabı Sil",
@@ -105,7 +110,9 @@
     "deleteNoteConfirm": "Bu notu silmek istediğinize emin misiniz? Bu işlem geri alınamaz.",
     "discardRecording": "Kaydı Sil",
     "discardRecordingConfirm": "Kaydı silmek istediğinizden emin misiniz?",
-    "tapToStart": "Kayda başlamak için butona tıklayın"
+    "tapToStart": "Kayda başlamak için butona tıklayın",
+    "maxDurationReached": "Maksimum Süre",
+    "maxDurationMessage": "60 dakikalık kayıt limitine ulaşıldı. Kayıt otomatik olarak durduruldu."
   },
   "noteDetail": {
     "notFound": "Not bulunamadı",

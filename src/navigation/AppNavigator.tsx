@@ -22,6 +22,7 @@ import TopicNotesScreen from '../screens/TopicNotesScreen';
 import QuizScreen from '../screens/QuizScreen';
 import MindMapScreen from '../screens/MindMapScreen';
 import SubscriptionScreen from '../screens/SubscriptionScreen';
+import EditProfileScreen from '../screens/EditProfileScreen';
 
 // Auth Screens
 import LoginScreen from '../screens/LoginScreen';
@@ -174,6 +175,13 @@ const MainNavigator: React.FC = () => {
       <Stack.Screen
         name="MindMap"
         component={MindMapScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="EditProfile"
+        component={EditProfileScreen}
         options={{
           animation: 'slide_from_right',
         }}

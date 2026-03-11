@@ -13,6 +13,7 @@ export type RootStackParamList = {
   Quiz: { quizId: string };
   MindMap: { noteId: string };
   Subscription: undefined;
+  EditProfile: undefined;
 };
 
 export type MainTabParamList = {

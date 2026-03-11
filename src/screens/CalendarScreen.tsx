@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   View,
@@ -6,8 +6,10 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
-  Dimensions,
   useWindowDimensions,
+  Dimensions,
+  Animated,
+  Easing,
 } from 'react-native';
 import {
   format,
@@ -24,6 +26,7 @@ import { tr, enUS } from 'date-fns/locale';
 import i18n from '../i18n';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
@@ -38,6 +41,7 @@ const CalendarScreen: React.FC = () => {
   const { state, getTopicById } = useApp();
   const dateLocale = i18n.language === 'en' ? enUS : tr;
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isTablet = width >= 768;
   
   // Dinamik gün boyutu hesaplama
@@ -47,6 +51,30 @@ const CalendarScreen: React.FC = () => {
   
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+
+  const SCREEN_HEIGHT = Dimensions.get('window').height;
+  const COLLAPSED_OFFSET = SCREEN_HEIGHT * 0.62; // Panel kapalıyken daha aşağıda
+
+  const slideAnim = useRef(new Animated.Value(0)).current; // 0 = kapalı, 1 = açık
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const handleToggle = () => {
+    const toValue = isExpanded ? 0 : 1;
+    setIsExpanded(!isExpanded);
+    Animated.timing(slideAnim, {
+      toValue,
+      duration: 300,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  useEffect(() => {
+    if (selectedDate) {
+      slideAnim.setValue(0);
+      setIsExpanded(false);
+    }
+  }, [selectedDate]);
 
   // Seçilen güne ait notları getir
   const selectedDayNotes = useMemo(() => {
@@ -249,14 +277,47 @@ const CalendarScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Selected day notes */}
+      {/* Selected day notes - sürüklenebilir panel */}
       {selectedDate && (
-        <View style={[styles.notesSection, isTablet && styles.notesSectionTablet]}>
-          <View style={styles.notesHeaderRow}>
-            <Ionicons name="calendar" size={isTablet ? 22 : 18} color={Colors.primary} style={{ marginRight: 8 }} />
-            <Text style={[styles.notesHeader, isTablet && styles.notesHeaderTablet]}>
-              {format(selectedDate, 'd MMMM yyyy, EEEE', { locale: dateLocale })}
-            </Text>
+        <Animated.View
+          style={[
+            styles.notesSection,
+            isTablet && styles.notesSectionTablet,
+            styles.notesSectionAbsolute,
+            { paddingTop: isExpanded ? insets.top + 20 : 12 },
+            {
+              transform: [
+                {
+                  translateY: slideAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [COLLAPSED_OFFSET, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          {/* Üst alan: Toggle butonu */}
+          <View style={styles.draggableHeader}>
+            <View style={styles.notesHeaderRow}>
+              <View style={styles.notesHeaderLeft}>
+                <Ionicons name="calendar" size={isTablet ? 22 : 18} color={Colors.primary} style={{ marginRight: 8 }} />
+                <Text style={[styles.notesHeader, isTablet && styles.notesHeaderTablet]} numberOfLines={1}>
+                  {format(selectedDate, 'd MMMM yyyy, EEEE', { locale: dateLocale })}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.toggleButton}
+                onPress={handleToggle}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={isExpanded ? 'chevron-down' : 'chevron-up'}
+                  size={isTablet ? 24 : 20}
+                  color={Colors.primary}
+                />
+              </TouchableOpacity>
+            </View>
           </View>
           {selectedDayNotes.length === 0 ? (
             <View style={styles.emptyNotes}>
@@ -274,7 +335,7 @@ const CalendarScreen: React.FC = () => {
               contentContainerStyle={styles.notesList}
             />
           )}
-        </View>
+        </Animated.View>
       )}
     </View>
   );
@@ -462,23 +523,59 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   notesSection: {
-    flex: 1,
     backgroundColor: Colors.backgroundSecondary,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingTop: 20,
     paddingHorizontal: 20,
+    paddingBottom: 40,
   },
   notesSectionTablet: {
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    paddingTop: 28,
     paddingHorizontal: 40,
+  },
+  notesSectionAbsolute: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
   },
   notesHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    minHeight: 40,
+  },
+  notesHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 12,
+  },
+  toggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: Colors.primary + '20',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.primary + '40',
+  },
+  toggleButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.primary,
+    marginLeft: 6,
+  },
+  toggleButtonTextTablet: {
+    fontSize: 16,
+  },
+  draggableHeader: {
+    marginBottom: 0,
   },
   notesHeader: {
     fontSize: 16,
@@ -490,7 +587,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   notesList: {
-    paddingBottom: 100,
+    paddingBottom: 120,
   },
   noteCard: {
     backgroundColor: Colors.backgroundTertiary,

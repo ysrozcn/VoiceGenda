@@ -39,7 +39,9 @@
   },
   "calendar": {
     "title": "Calendar",
-    "noNotesToday": "No notes for today"
+    "noNotesToday": "No notes for today",
+    "collapseNotes": "Show calendar",
+    "showNotes": "Show notes"
   },
   "topics": {
     "title": "Categories",
@@ -78,8 +80,11 @@
     "statistics": "Statistics",
     "account": "Account",
     "editProfile": "Edit Profile",
-    "notifications": "Notifications",
-    "privacy": "Privacy",
+    "displayName": "Display name",
+    "displayNamePlaceholder": "Enter your name",
+    "editProfileHint": "This name will be displayed throughout the app.",
+    "editProfileNameRequired": "Please enter a name.",
+    "editProfileError": "An error occurred while updating your profile.",
     "signOut": "Sign Out",
     "signingOut": "Signing out...",
     "deleteAccount": "Delete Account",
@@ -105,7 +110,9 @@
     "deleteNoteConfirm": "Are you sure you want to delete this note? This action cannot be undone.",
     "discardRecording": "Discard Recording",
     "discardRecordingConfirm": "Are you sure you want to discard this recording?",
-    "tapToStart": "Tap the button to start recording"
+    "tapToStart": "Tap the button to start recording",
+    "maxDurationReached": "Maximum Duration",
+    "maxDurationMessage": "60-minute recording limit reached. Recording has been stopped automatically."
   },
   "noteDetail": {
     "notFound": "Note not found",
