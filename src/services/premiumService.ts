@@ -43,6 +43,7 @@ export interface MonthlyUsage {
 /**
  * Kullanıcının premium durumunu Firestore'dan al.
  * Önce userId ile kontrol eder, bulunamazsa email ile fallback yapar.
+ * StudyBuddy aboneliği normal premium içeriğini kapsar - StudyBuddy kullanıcıları da premium sayılır.
  */
 export async function getUserPremiumStatus(
   userId: string,
@@ -55,6 +56,8 @@ export async function getUserPremiumStatus(
     const userRef = doc(db, 'users', userId);
     const snapshot = await getDoc(userRef);
     const data = snapshot.data();
+
+    // Normal premium kontrolü
     if (data?.isPremium) {
       if (data.premiumExpiresAt) {
         const expiresAt = data.premiumExpiresAt instanceof Timestamp
@@ -65,25 +68,52 @@ export async function getUserPremiumStatus(
       return true;
     }
 
+    // StudyBuddy aboneliği normal premium içeriğini kapsar
+    if (data?.isStudyBuddyPremium) {
+      if (data.studyBuddyPremiumExpiresAt) {
+        const expiresAt =
+          data.studyBuddyPremiumExpiresAt instanceof Timestamp
+            ? data.studyBuddyPremiumExpiresAt.toDate()
+            : new Date(data.studyBuddyPremiumExpiresAt);
+        if (expiresAt < new Date()) return false;
+      }
+      return true;
+    }
+
     // 2. userId'de premium yoksa, email ile fallback (profil güncellemesi sonrası kayıp önleme)
+    // Not: Bu sorgu Firestore kuralları nedeniyle izin hatası verebilir; sessizce atlanır
     if (userEmail && userEmail.trim()) {
-      const usersRef = collection(db, 'users');
-      const q = query(
-        usersRef,
-        where('email', '==', userEmail.trim())
-      );
-      const emailSnapshot = await getDocs(q);
-      for (const docSnap of emailSnapshot.docs) {
-        const d = docSnap.data();
-        if (d?.isPremium) {
-          if (d.premiumExpiresAt) {
-            const expiresAt = d.premiumExpiresAt instanceof Timestamp
-              ? d.premiumExpiresAt.toDate()
-              : new Date(d.premiumExpiresAt);
-            if (expiresAt < new Date()) continue;
+      try {
+        const usersRef = collection(db, 'users');
+        const q = query(
+          usersRef,
+          where('email', '==', userEmail.trim())
+        );
+        const emailSnapshot = await getDocs(q);
+        for (const docSnap of emailSnapshot.docs) {
+          const d = docSnap.data();
+          if (d?.isPremium) {
+            if (d.premiumExpiresAt) {
+              const expiresAt = d.premiumExpiresAt instanceof Timestamp
+                ? d.premiumExpiresAt.toDate()
+                : new Date(d.premiumExpiresAt);
+              if (expiresAt < new Date()) continue;
+            }
+            return true;
           }
-          return true;
+          if (d?.isStudyBuddyPremium) {
+            if (d.studyBuddyPremiumExpiresAt) {
+              const expiresAt =
+                d.studyBuddyPremiumExpiresAt instanceof Timestamp
+                  ? d.studyBuddyPremiumExpiresAt.toDate()
+                  : new Date(d.studyBuddyPremiumExpiresAt);
+              if (expiresAt < new Date()) continue;
+            }
+            return true;
+          }
         }
+      } catch {
+        // Email sorgusu izin hatası verebilir; sessizce atla
       }
     }
     return false;
@@ -115,6 +145,88 @@ export async function setUserPremium(
     console.log('[Premium] Kullanıcı premium yapıldı:', userId);
   } catch (error) {
     console.error('[Premium] setUserPremium hatası:', error);
+    throw error;
+  }
+}
+
+/**
+ * Kullanıcının StudyBuddy premium durumunu Firestore'dan al.
+ */
+export async function getUserStudyBuddyStatus(
+  userId: string,
+  userEmail?: string | null
+): Promise<boolean> {
+  try {
+    if (!userId) return false;
+
+    const userRef = doc(db, 'users', userId);
+    const snapshot = await getDoc(userRef);
+    const data = snapshot.data();
+    if (data?.isStudyBuddyPremium) {
+      if (data.studyBuddyPremiumExpiresAt) {
+        const expiresAt =
+          data.studyBuddyPremiumExpiresAt instanceof Timestamp
+            ? data.studyBuddyPremiumExpiresAt.toDate()
+            : new Date(data.studyBuddyPremiumExpiresAt);
+        if (expiresAt < new Date()) return false;
+      }
+      return true;
+    }
+
+    if (userEmail && userEmail.trim()) {
+      try {
+        const usersRef = collection(db, 'users');
+        const q = query(usersRef, where('email', '==', userEmail.trim()));
+        const emailSnapshot = await getDocs(q);
+        for (const docSnap of emailSnapshot.docs) {
+          const d = docSnap.data();
+          if (d?.isStudyBuddyPremium) {
+            if (d.studyBuddyPremiumExpiresAt) {
+              const expiresAt =
+                d.studyBuddyPremiumExpiresAt instanceof Timestamp
+                  ? d.studyBuddyPremiumExpiresAt.toDate()
+                  : new Date(d.studyBuddyPremiumExpiresAt);
+              if (expiresAt < new Date()) continue;
+            }
+            return true;
+          }
+        }
+      } catch (queryError) {
+        // Email sorgusu izin hatası verebilir; sessizce atla
+        console.warn('[Premium] getUserStudyBuddyStatus email fallback:', queryError);
+      }
+    }
+    return false;
+  } catch (error) {
+    console.error('[Premium] getUserStudyBuddyStatus hatası:', error);
+    return false;
+  }
+}
+
+/**
+ * Kullanıcıyı StudyBuddy premium yap (satın alma sonrası)
+ */
+export async function setUserStudyBuddyPremium(
+  userId: string,
+  expiresAt?: Date
+): Promise<void> {
+  try {
+    if (!userId) return;
+    const userRef = doc(db, 'users', userId);
+    await setDoc(
+      userRef,
+      {
+        isStudyBuddyPremium: true,
+        studyBuddyPremiumExpiresAt: expiresAt
+          ? Timestamp.fromDate(expiresAt)
+          : null,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    console.log('[Premium] Kullanıcı StudyBuddy premium yapıldı:', userId);
+  } catch (error) {
+    console.error('[Premium] setUserStudyBuddyPremium hatası:', error);
     throw error;
   }
 }

@@ -1,5 +1,7 @@
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system/legacy';
+import { trimAudio } from '@siteed/expo-audio-studio';
+import { getCachedAudioUri } from './audioCache';
 
 /** Maksimum kayıt süresi: 60 dakika */
 export const MAX_RECORDING_DURATION_SEC = 60 * 60;
@@ -9,11 +11,13 @@ export const AUDIO_CHUNK_DURATION_SEC = 25 * 60;
 
 /**
  * Ses dosyasının süresini saniye cinsinden döndürür.
+ * Remote URL ise önce cache'e indirilir.
  */
 export const getAudioDuration = async (audioUri: string): Promise<number> => {
   try {
+    const localUri = await getCachedAudioUri(audioUri);
     const { sound } = await Audio.Sound.createAsync(
-      { uri: audioUri },
+      { uri: localUri },
       { shouldPlay: false }
     );
     const status = await sound.getStatusAsync();
@@ -29,7 +33,7 @@ export const getAudioDuration = async (audioUri: string): Promise<number> => {
 
 /**
  * Ses dosyasını parçalara böler. Her parça en fazla chunkDurationSec saniye.
- * FFmpeg kullanır; yoksa veya hata olursa null döner.
+ * @siteed/expo-audio-studio trimAudio kullanır.
  */
 export const splitAudioIntoChunks = async (
   audioUri: string,
@@ -37,49 +41,30 @@ export const splitAudioIntoChunks = async (
   chunkDurationSec: number = AUDIO_CHUNK_DURATION_SEC
 ): Promise<string[] | null> => {
   try {
-    const { FFmpegKit, ReturnCode } = require('ffmpeg-kit-react-native');
-
-    const rawDir =
-      (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
-    if (!rawDir) return null;
-    const documentDir = rawDir.replace(/^file:\/\//, '');
-
-    // file:// prefix'ini kaldır (FFmpeg için)
-    const inputPath = audioUri.replace(/^file:\/\//, '');
-
-    // Giriş dosyasının uzantısını kullan (-c copy ile format uyumu için)
-    const extMatch = inputPath.match(/\.([a-zA-Z0-9]+)(?:\?.*)?$/);
-    const ext = extMatch ? extMatch[1].toLowerCase() : 'm4a';
-    const supportedExt = ['m4a', 'mp4', 'mp3', 'wav', 'webm', 'ogg', 'flac', 'aac'];
-    const outputExt = supportedExt.includes(ext) ? ext : 'm4a';
-
+    const localUri = await getCachedAudioUri(audioUri);
     const chunkUris: string[] = [];
     let startSec = 0;
-    let chunkIndex = 0;
-    const timestamp = Date.now();
 
     while (startSec < totalDurationSec) {
       const duration = Math.min(chunkDurationSec, totalDurationSec - startSec);
-      const outputPath = `${documentDir}chunk_${timestamp}_${chunkIndex}.${outputExt}`;
+      const endSec = startSec + duration;
+      const startTimeMs = Math.floor(startSec * 1000);
+      const endTimeMs = Math.floor(endSec * 1000);
 
-      // -ss start -i input -t duration -c copy output (seek before input = hızlı)
-      const cmd = `-ss ${startSec} -i "${inputPath}" -t ${duration} -c copy -y "${outputPath}"`;
-      const session = await FFmpegKit.execute(cmd);
-      const returnCode = await session.getReturnCode();
+      const result = await trimAudio({
+        fileUri: localUri,
+        startTimeMs,
+        endTimeMs,
+        outputFormat: { format: 'wav' },
+      });
 
-      if (!ReturnCode.isSuccess(returnCode)) {
-        console.error('FFmpeg chunk hatası:', await session.getFailStackTrace());
-        return null;
-      }
-
-      chunkUris.push(`file://${outputPath}`);
-      startSec += duration;
-      chunkIndex++;
+      chunkUris.push(result.uri);
+      startSec = endSec;
     }
 
     return chunkUris;
   } catch (error) {
-    console.warn('Ses bölme başarısız (ffmpeg kullanılamıyor olabilir):', error);
+    console.warn('Ses bölme başarısız:', error);
     return null;
   }
 };

@@ -16,7 +16,7 @@ import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
-import { setUserPremium, getUserPremiumStatus } from '../services/premiumService';
+import { setUserPremium, setUserStudyBuddyPremium, getUserPremiumStatus } from '../services/premiumService';
 
 // SubscriptionProduct type'ı (IAP servisinden bağımsız)
 export interface SubscriptionProduct {
@@ -56,6 +56,14 @@ const getIapService = () => {
   return iapService;
 };
 
+// StudyBuddy ürün ID'leri - bu ürünler normal premium içeriğini de kapsar
+const STUDY_BUDDY_PRODUCT_IDS = [
+  'com.voicebook.app.premium.studybudyMonthly',
+  'com.voicebook.app.premium.studybudyYearly',
+];
+
+const isStudyBuddyProduct = (productId: string) => STUDY_BUDDY_PRODUCT_IDS.includes(productId);
+
 // Expo Go'da mock data (görsel test için)
 const MOCK_PRODUCTS: SubscriptionProduct[] = [
   {
@@ -75,6 +83,26 @@ const MOCK_PRODUCTS: SubscriptionProduct[] = [
     price: '799.99',
     currency: 'TRY',
     localizedPrice: '₺799,99',
+    subscriptionPeriodUnitIOS: undefined,
+    freeTrialPeriod: undefined,
+  },
+  {
+    productId: 'com.voicebook.app.premium.studybudyMonthly',
+    title: 'StudyBuddy Aylık',
+    description: 'Aylık StudyBuddy - Premium + StudyBuddy',
+    price: '49.99',
+    currency: 'TRY',
+    localizedPrice: '₺49,99',
+    subscriptionPeriodUnitIOS: undefined,
+    freeTrialPeriod: undefined,
+  },
+  {
+    productId: 'com.voicebook.app.premium.studybudyYearly',
+    title: 'StudyBuddy Yıllık',
+    description: 'Yıllık StudyBuddy - Premium + StudyBuddy',
+    price: '399.99',
+    currency: 'TRY',
+    localizedPrice: '₺399,99',
     subscriptionPeriodUnitIOS: undefined,
     freeTrialPeriod: undefined,
   },
@@ -184,10 +212,15 @@ const SubscriptionScreen: React.FC = () => {
       console.log('✅ Production build - Gerçek IAP servisi kullanılıyor');
       console.log('[IAP] SubscriptionScreen: IAP servisi initialize ediliyor');
       await service.initialize();
-      console.log('[IAP] SubscriptionScreen: getAvailableSubscriptions çağrılıyor');
-      const availableProducts = await service.getAvailableSubscriptions();
-      console.log('[IAP] SubscriptionScreen:', availableProducts.length, 'ürün alındı, UI güncelleniyor');
-      setProducts(availableProducts);
+      console.log('[IAP] SubscriptionScreen: Normal + StudyBuddy abonelikleri yükleniyor');
+      const [normalProducts, studyBuddyProducts] = await Promise.all([
+        service.getAvailableSubscriptions(),
+        service.getStudyBuddySubscriptions?.() ?? Promise.resolve([]),
+      ]);
+      // StudyBuddy planları normal abonelik alanında da gösterilir (StudyBuddy premium içeriğini kapsar)
+      const allProducts = [...normalProducts, ...(studyBuddyProducts || [])];
+      console.log('[IAP] SubscriptionScreen:', allProducts.length, 'ürün alındı (normal:', normalProducts.length, ', StudyBuddy:', studyBuddyProducts?.length ?? 0, ')');
+      setProducts(allProducts);
     } catch (error: any) {
       console.error('[IAP] SubscriptionScreen: Hata:', error?.message);
       
@@ -250,10 +283,14 @@ const SubscriptionScreen: React.FC = () => {
 
   const handlePurchaseSuccess = async (result: any) => {
     setPurchasing(null);
-    // Hesap bazlı premium - Firestore'a kaydet
+    const productId = result?.productId ?? '';
     if (user?.uid) {
       try {
-        await setUserPremium(user.uid);
+        if (isStudyBuddyProduct(productId)) {
+          await setUserStudyBuddyPremium(user.uid);
+        } else {
+          await setUserPremium(user.uid);
+        }
         await refreshPremium();
       } catch (err) {
         console.error('[IAP] Premium Firestore kaydı hatası:', err);
@@ -296,7 +333,7 @@ const SubscriptionScreen: React.FC = () => {
       );
       return;
     }
-    const accountHasPremium = await getUserPremiumStatus(user.uid);
+    const accountHasPremium = await getUserPremiumStatus(user.uid, user.email);
     if (accountHasPremium) {
       await refreshPremium();
       Alert.alert(t('subscription.alreadyPremium'), t('subscription.alreadyPremiumMessage'));
@@ -308,7 +345,10 @@ const SubscriptionScreen: React.FC = () => {
       if (service) {
         const purchases = await service.restorePurchases();
         if (Array.isArray(purchases) && purchases.length > 0) {
-          await setUserPremium(user.uid);
+          const hasStudyBuddy = purchases.some((p: any) => isStudyBuddyProduct(p.productId));
+          const hasNormal = purchases.some((p: any) => !isStudyBuddyProduct(p.productId));
+          if (hasStudyBuddy) await setUserStudyBuddyPremium(user.uid);
+          if (hasNormal) await setUserPremium(user.uid);
           await refreshPremium();
           Alert.alert(t('common.success'), t('subscription.restoreSuccessMessage'));
           return;
@@ -351,10 +391,13 @@ const SubscriptionScreen: React.FC = () => {
       const purchases = await service.restorePurchases();
       const hasSubscription = Array.isArray(purchases) && purchases.length > 0;
       
-      // Cihazda abonelik varsa hesaba bağla
+      // Cihazda abonelik varsa hesaba bağla (normal + StudyBuddy)
       if (hasSubscription && user?.uid) {
         try {
-          await setUserPremium(user.uid);
+          const hasStudyBuddy = purchases.some((p: any) => isStudyBuddyProduct(p.productId));
+          const hasNormal = purchases.some((p: any) => !isStudyBuddyProduct(p.productId));
+          if (hasStudyBuddy) await setUserStudyBuddyPremium(user.uid);
+          if (hasNormal) await setUserPremium(user.uid);
           await refreshPremium();
         } catch (err) {
           console.error('[IAP] Restore Firestore kaydı hatası:', err);
@@ -374,16 +417,20 @@ const SubscriptionScreen: React.FC = () => {
   };
 
   const getPlanType = (productId: string): 'monthly' | 'yearly' => {
-    return productId.includes('monthly') ? 'monthly' : 'yearly';
+    return productId.toLowerCase().includes('monthly') ? 'monthly' : 'yearly';
   };
 
-  const getPlanName = (type: 'monthly' | 'yearly'): string => {
-    return type === 'monthly' ? t('subscription.monthly') : t('subscription.yearly');
+  const getPlanName = (productId: string, type: 'monthly' | 'yearly'): string => {
+    const period = type === 'monthly' ? t('subscription.monthly') : t('subscription.yearly');
+    return isStudyBuddyProduct(productId)
+      ? `${period} StudyBuddy`
+      : `${period} ${t('subscription.plan')}`;
   };
 
   const getSavings = (): number => {
-    const monthly = products.find((p) => getPlanType(p.productId) === 'monthly');
-    const yearly = products.find((p) => getPlanType(p.productId) === 'yearly');
+    const normalProducts = products.filter((p) => !isStudyBuddyProduct(p?.productId ?? ''));
+    const monthly = normalProducts.find((p) => getPlanType(p?.productId ?? '') === 'monthly');
+    const yearly = normalProducts.find((p) => getPlanType(p?.productId ?? '') === 'yearly');
     
     if (!monthly || !yearly) return 0;
     
@@ -501,26 +548,34 @@ const SubscriptionScreen: React.FC = () => {
           )}
 
           {products.map((product) => {
-            const planType = getPlanType(product?.productId ?? '');
+            const productId = product?.productId ?? '';
+            const planType = getPlanType(productId);
             const isYearly = planType === 'yearly';
-            const isPurchasing = purchasing === (product?.productId ?? '');
+            const isPurchasing = purchasing === productId;
+            const isStudyBuddy = isStudyBuddyProduct(productId);
             const planImage = isYearly 
               ? require('../assets/images/yearly.png')
               : require('../assets/images/monthly.png');
 
             return (
               <TouchableOpacity
-                key={product?.productId ?? `product-${Math.random()}`}
+                key={productId || `product-${Math.random()}`}
                 style={[
                   styles.planCard,
                   isTablet && styles.planCardTablet,
                   isYearly && styles.planCardFeatured,
                 ]}
-                onPress={() => handlePurchase(product?.productId ?? '')}
+                onPress={() => handlePurchase(productId)}
                 disabled={isPurchasing}
                 activeOpacity={0.8}
               >
-                {isYearly && savings > 0 && (
+                {isStudyBuddy && (
+                  <View style={[styles.popularBadge, styles.studyBuddyBadge]}>
+                    <Ionicons name="school" size={12} color={Colors.textPrimary} />
+                    <Text style={styles.popularBadgeText}>StudyBuddy</Text>
+                  </View>
+                )}
+                {isYearly && savings > 0 && !isStudyBuddy && (
                   <View style={styles.popularBadge}>
                     <Ionicons name="star" size={12} color={Colors.textPrimary} />
                     <Text style={styles.popularBadgeText}>{t('subscription.savingsPercent', { savings })}</Text>
@@ -538,7 +593,7 @@ const SubscriptionScreen: React.FC = () => {
 
                 <View style={styles.planHeader}>
                   <Text style={[styles.planName, isTablet && styles.planNameTablet]}>
-                    {getPlanName(planType)} {t('subscription.plan')}
+                    {getPlanName(productId, planType)}
                   </Text>
                   <View style={styles.priceContainer}>
                     <Text style={[styles.price, isTablet && styles.priceTablet]}>
@@ -566,7 +621,7 @@ const SubscriptionScreen: React.FC = () => {
                     isYearly && styles.purchaseButtonFeatured,
                   ]}
                   disabled={isPurchasing}
-                  onPress={() => handlePurchase(product?.productId ?? '')}
+                  onPress={() => handlePurchase(productId)}
                 >
                   {isPurchasing ? (
                     <ActivityIndicator size="small" color={Colors.textPrimary} />
@@ -839,6 +894,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 4,
+  },
+  studyBuddyBadge: {
+    backgroundColor: Colors.primary,
+    shadowColor: Colors.primary,
   },
   popularBadgeText: {
     fontSize: 12,

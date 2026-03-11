@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { NoteSummary, QuizQuestion, MindMap, MindMapNode, MindMapEdge } from '../types';
+import { getCachedAudioUri } from '../utils/audioCache';
+import { NoteSummary, QuizQuestion, MindMap, MindMapNode, MindMapEdge, StudyBuddyAnalysis } from '../types';
 import type { Locale } from '../i18n';
 import {
   getAudioDuration,
@@ -42,12 +43,13 @@ const getMimeTypeFromUri = (uri: string): string => {
   return mimeMap[ext] || 'audio/mp4';
 };
 
-// Ses dosyasını base64'e çevir
+// Ses dosyasını base64'e çevir (remote URL ise önce cache'e indirilir)
 const audioToBase64 = async (audioUri: string): Promise<string> => {
+  const localUri = await getCachedAudioUri(audioUri);
   try {
     // expo-file-system v19 legacy API kullanımı
     // EncodingType.Base64 yerine string olarak 'base64' kullan
-    const base64 = await FileSystem.readAsStringAsync(audioUri, {
+    const base64 = await FileSystem.readAsStringAsync(localUri, {
       encoding: (FileSystem as any).EncodingType?.Base64 || 'base64',
     });
     return base64;
@@ -55,7 +57,7 @@ const audioToBase64 = async (audioUri: string): Promise<string> => {
     console.error('Ses dosyası base64\'e çevrilirken hata:', error);
     // Fallback: direkt base64 string kullan
     try {
-      const base64 = await (FileSystem as any).readAsStringAsync(audioUri, 'base64');
+      const base64 = await (FileSystem as any).readAsStringAsync(localUri, 'base64');
       return base64;
     } catch (fallbackError) {
       console.error('Base64 fallback hatası:', fallbackError);
@@ -436,6 +438,99 @@ Türkçe olarak yaz.
     }
   } catch (error) {
     console.error('Transkripsiyon oluşturulurken hata:', error);
+    throw error;
+  }
+};
+
+// StudyBuddy: Döküman ile ses kaydı transkripsiyonunu karşılaştır ve analiz et
+export const analyzeStudyBuddy = async (
+  documentText: string,
+  transcription: string,
+  locale: Locale = 'tr'
+): Promise<StudyBuddyAnalysis> => {
+  try {
+    const langInstr = getLanguageInstruction(locale);
+
+    // Uzun dökümanlar için token limiti - ilk ~8000 karakter kullan (güvenli)
+    const maxDocChars = 12000;
+    const truncatedDoc =
+      documentText.length > maxDocChars
+        ? documentText.substring(0, maxDocChars) + '\n[... döküman kısaltıldı ...]'
+        : documentText;
+
+    const prompt =
+      locale === 'en'
+        ? `
+You are a study assistant. A student has a SOURCE DOCUMENT and they recorded themselves explaining/reciting it. Your task is to compare the TRANSCRIPTION of their recording with the SOURCE DOCUMENT and provide a detailed analysis.
+
+SOURCE DOCUMENT:
+${truncatedDoc}
+
+TRANSCRIPTION (what the student said):
+${transcription}
+
+Analyze and respond STRICTLY in JSON format:
+{
+  "correctParts": ["Part 1 they got right", "Part 2 they got right"],
+  "wrongParts": [
+    { "said": "what they incorrectly said", "correct": "what the document actually says" }
+  ],
+  "missingParts": ["Important topic they didn't mention", "Another missing point"],
+  "suggestions": ["Study tip 1", "Study tip 2", "Suggestion for improvement"]
+}
+
+Rules:
+- correctParts: List the main points/concepts they explained correctly (2-6 items)
+- wrongParts: List factual errors, misconceptions, or incorrect explanations (each with said + correct)
+- missingParts: List important topics from the document they didn't cover or forgot
+- suggestions: 2-5 actionable study tips or improvement suggestions
+- ${langInstr}
+`
+        : `
+Sen bir çalışma asistanısın. Bir öğrencinin KAYNAK DÖKÜMANI var ve bu dökümanı sesli olarak anlattığı/okuduğu bir kayıt yaptı. Görevin, TRANSCRİPSİYONU (öğrencinin söyledikleri) KAYNAK DÖKÜMAN ile karşılaştırıp detaylı analiz vermek.
+
+KAYNAK DÖKÜMAN:
+${truncatedDoc}
+
+TRANSCRİPSİYON (öğrencinin söyledikleri):
+${transcription}
+
+Analiz et ve YANITINI SADECE JSON formatında ver:
+{
+  "correctParts": ["Doğru anlattığı kısım 1", "Doğru anlattığı kısım 2"],
+  "wrongParts": [
+    { "said": "yanlış söylediği", "correct": "dökümanda yazan doğrusu" }
+  ],
+  "missingParts": ["Bahsetmediği önemli konu 1", "Eksik bıraktığı konu 2"],
+  "suggestions": ["Çalışma önerisi 1", "Gelişim önerisi 2"]
+}
+
+Kurallar:
+- correctParts: Doğru anlattığı ana noktaları listele (2-6 madde)
+- wrongParts: Yanlış söylediği, yanlış anlattığı yerleri listele (her biri said + correct ile)
+- missingParts: Dökümanda olup bahsetmediği önemli konuları listele
+- suggestions: 2-5 adet uygulanabilir çalışma önerisi veya gelişim tavsiyesi
+- ${langInstr}
+`;
+
+    const responseText = await callGeminiAPI(prompt);
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('JSON formatında yanıt alınamadı');
+    const data = JSON.parse(jsonMatch[0]);
+
+    return {
+      correctParts: Array.isArray(data.correctParts) ? data.correctParts : [],
+      wrongParts: Array.isArray(data.wrongParts)
+        ? data.wrongParts.map((w: any) => ({
+            said: w?.said ?? '',
+            correct: w?.correct ?? '',
+          }))
+        : [],
+      missingParts: Array.isArray(data.missingParts) ? data.missingParts : [],
+      suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+    };
+  } catch (error) {
+    console.error('StudyBuddy analizi hatası:', error);
     throw error;
   }
 };

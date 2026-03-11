@@ -11,6 +11,7 @@ import {
 } from '../utils/storage';
 import { useAuth } from './AuthContext';
 import { syncUserNoteIds } from '../services/userService';
+import { deleteStorageFile, isStorageUrl } from '../services/storageService';
 
 type AppAction =
   | { type: 'SET_LOADING'; payload: boolean }
@@ -178,12 +179,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const note = state.notes.find((n) => n.id === noteId);
       const newNotes = state.notes.filter((n) => n.id !== noteId);
 
-      // Ses dosyasını cihazdan sil
-      if (note?.audioUri && typeof (FileSystem as any).deleteAsync === 'function') {
-        try {
-          await (FileSystem as any).deleteAsync(note.audioUri);
-        } catch (deleteErr) {
-          console.warn('Ses dosyası silinemedi:', note.audioUri, deleteErr);
+      // Ses dosyasını sil: Storage URL ise Storage'dan, local ise cihazdan
+      if (note?.audioUri) {
+        if (isStorageUrl(note.audioUri)) {
+          try {
+            await deleteStorageFile(note.audioUri);
+          } catch (deleteErr) {
+            console.warn('Storage ses dosyası silinemedi:', deleteErr);
+          }
+        } else if (typeof (FileSystem as any).deleteAsync === 'function') {
+          try {
+            await (FileSystem as any).deleteAsync(note.audioUri);
+          } catch (deleteErr) {
+            console.warn('Ses dosyası silinemedi:', note.audioUri, deleteErr);
+          }
         }
       }
 

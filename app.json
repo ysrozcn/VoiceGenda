@@ -1,8 +1,9 @@
 {
   "expo": {
     "name": "VoiceGenda",
-    "slug": "voicebook",
-    "version": "1.0.5",
+    "slug": "voicegenda",
+    "scheme": "voicegenda",
+    "version": "1.0.6",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -15,7 +16,7 @@
       "googleServicesFile": "./GoogleService-Info.plist",
       "supportsTablet": true,
       "bundleIdentifier": "com.voicebook.app",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "icon": "./assets/icon.png",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Ses kaydı yapabilmek için mikrofon erişimi gereklidir.",
@@ -77,8 +78,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "0731a2e2-a552-46af-a042-ca4c59a8631c"
+        "projectId": "ff3b755a-5b34-42ef-a82c-153ef2fa2393"
       }
-    }
+    },
+    "owner": "yasirozcan5454"
   }
 }

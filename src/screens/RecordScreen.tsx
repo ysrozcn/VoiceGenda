@@ -26,6 +26,8 @@ const generateId = (): string => {
 };
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { uploadRecording } from '../services/storageService';
 import { formatDuration } from '../utils/dateUtils';
 import { MAX_RECORDING_DURATION_SEC, getAudioDuration } from '../utils/audioUtils';
 import { RootStackParamList } from '../navigation/types';
@@ -36,6 +38,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const RecordScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
+  const { user } = useAuth();
   const { state, addNote } = useApp();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
@@ -277,10 +280,27 @@ const RecordScreen: React.FC = () => {
     }
 
     try {
+      const noteId = generateId();
+      let finalAudioUri = audioUri;
+
+      // Giriş yapmış kullanıcı için Storage'a yükle
+      if (user?.uid) {
+        try {
+          finalAudioUri = await uploadRecording(
+            audioUri,
+            noteId,
+            user.email ?? undefined,
+            user.uid
+          );
+        } catch (uploadErr) {
+          console.warn('Storage yükleme hatası, local URI kullanılıyor:', uploadErr);
+        }
+      }
+
       const newNote: VoiceNote = {
-        id: generateId(),
+        id: noteId,
         title: title.trim(),
-        audioUri,
+        audioUri: finalAudioUri,
         duration,
         createdAt: new Date(),
         topicId: selectedTopicId,

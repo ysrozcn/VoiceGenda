@@ -18,6 +18,17 @@ export const SUBSCRIPTION_IDS = {
   ],
 };
 
+export const STUDY_BUDDY_SUBSCRIPTION_IDS = {
+  ios: [
+    'com.voicebook.app.premium.studybudyMonthly',
+    'com.voicebook.app.premium.studybudyYearly',
+  ],
+  android: [
+    'com.voicebook.app.premium.studybudyMonthly',
+    'com.voicebook.app.premium.studybudyYearly',
+  ],
+};
+
 export interface SubscriptionProduct {
   productId: string;
   title: string;
@@ -285,12 +296,12 @@ class IAPService {
         await this.initialize();
       }
 
-      const productIds = Platform.OS === 'ios' 
-        ? SUBSCRIPTION_IDS.ios 
+      const productIds = Platform.OS === 'ios'
+        ? SUBSCRIPTION_IDS.ios
         : SUBSCRIPTION_IDS.android;
 
       const purchases = await RNIap.getAvailablePurchases();
-      
+
       // Sadece subscription'ları filtrele
       return purchases.filter((purchase: any) =>
         productIds.includes(purchase.productId)
@@ -298,6 +309,94 @@ class IAPService {
     } catch (error: any) {
       console.error('Aktif subscription kontrol hatası:', error);
       return [];
+    }
+  }
+
+  /**
+   * StudyBuddy subscription ürünlerini getir
+   */
+  async getStudyBuddySubscriptions(): Promise<SubscriptionProduct[]> {
+    try {
+      if (!this.isInitialized) {
+        await this.initialize();
+      }
+
+      const productIds =
+        Platform.OS === 'ios'
+          ? STUDY_BUDDY_SUBSCRIPTION_IDS.ios
+          : STUDY_BUDDY_SUBSCRIPTION_IDS.android;
+
+      let products: any[] = [];
+      try {
+        const result = await RNIap.fetchProducts({ skus: productIds, type: 'subs' });
+        products = Array.isArray(result) ? result : [];
+      } catch {
+        try {
+          const result = await RNIap.fetchProducts({ skus: productIds });
+          products = Array.isArray(result) ? result : [];
+        } catch {
+          products = [];
+        }
+      }
+
+      return products
+        .filter((p: any) => p && (p.productId || p.productIdentifier || p.id))
+        .map((product: any) => {
+          const pid = product.productId ?? product.productIdentifier ?? product.id ?? '';
+          const priceVal = product.price ?? product.localizedPrice ?? product.displayPrice ?? '0';
+          const localizedVal = product.localizedPrice ?? product.displayPrice ?? product.price ?? '0';
+          return {
+            productId: pid,
+            title: product.title ?? '',
+            description: product.description ?? '',
+            price: String(priceVal),
+            currency: product.currency ?? '',
+            localizedPrice: String(localizedVal),
+            subscriptionPeriodUnitIOS: product.subscriptionPeriodUnitIOS,
+            freeTrialPeriod: product.freeTrialPeriod,
+          };
+        });
+    } catch (error: any) {
+      console.error('[IAP] StudyBuddy subscription getirme hatası:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Aktif StudyBuddy subscription'ları kontrol et
+   */
+  async getActiveStudyBuddySubscriptions(): Promise<any[]> {
+    try {
+      if (!this.isInitialized) {
+        await this.initialize();
+      }
+
+      const productIds =
+        Platform.OS === 'ios'
+          ? STUDY_BUDDY_SUBSCRIPTION_IDS.ios
+          : STUDY_BUDDY_SUBSCRIPTION_IDS.android;
+
+      const purchases = await RNIap.getAvailablePurchases();
+      return purchases.filter((purchase: any) =>
+        productIds.includes(purchase.productId)
+      );
+    } catch (error: any) {
+      console.error('StudyBuddy subscription kontrol hatası:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Kullanıcının StudyBuddy üyeliği var mı kontrol et (IAP cihaz bazlı)
+   * Firestore ile senkron için premiumService.getUserStudyBuddyStatus kullanılmalı
+   */
+  async isStudyBuddyUser(): Promise<boolean> {
+    try {
+      const active = await this.getActiveStudyBuddySubscriptions();
+      return active.length > 0;
+    } catch (error) {
+      console.error('StudyBuddy kontrol hatası:', error);
+      return false;
     }
   }
 

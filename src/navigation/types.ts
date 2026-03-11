@@ -14,11 +14,15 @@ export type RootStackParamList = {
   MindMap: { noteId: string };
   Subscription: undefined;
   EditProfile: undefined;
+  StudyBuddyRecord: { documentId: string };
+  StudyBuddyAnalysis: { sessionId: string };
+  StudyBuddySubscription: undefined;
 };
 
 export type MainTabParamList = {
   Home: undefined;
   Calendar: undefined;
   Topics: undefined;
+  StudyBuddy: undefined;
   Profile: undefined;
 };

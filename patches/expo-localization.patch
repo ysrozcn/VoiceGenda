@@ -1,0 +1,13 @@
+diff --git a/ios/LocalizationModule.swift b/ios/LocalizationModule.swift
+index 73b2b9d5a194141a3b9dd2c98c277707274151e2..41478423b59bf68afb96d4d26b9017d06eacf060 100644
+--- a/ios/LocalizationModule.swift
++++ b/ios/LocalizationModule.swift
+@@ -123,6 +123,8 @@ public class LocalizationModule: Module {
+       return "roc"
+     case .iso8601:
+       return "iso8601"
++    default:
++      return "iso8601"
+     }
+   }
+ 

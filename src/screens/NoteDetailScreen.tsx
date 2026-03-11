@@ -25,6 +25,7 @@ import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatDateTime, formatDuration, formatDurationLong } from '../utils/dateUtils';
+import { getCachedAudioUri } from '../utils/audioCache';
 import { generateSummaryFromAudio, generateQuizFromNote, generateMindMapFromNote } from '../services/geminiService';
 import { RootStackParamList } from '../navigation/types';
 import { Quiz, MindMap } from '../types';
@@ -105,8 +106,9 @@ const NoteDetailScreen: React.FC = () => {
         });
 
         if (!soundRef.current) {
+          const playUri = await getCachedAudioUri(note.audioUri);
           const { sound } = await Audio.Sound.createAsync(
-            { uri: note.audioUri },
+            { uri: playUri },
             { 
               shouldPlay: true,
               volume: 1.0, // Maksimum ses seviyesi

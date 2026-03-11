@@ -23,6 +23,10 @@ import QuizScreen from '../screens/QuizScreen';
 import MindMapScreen from '../screens/MindMapScreen';
 import SubscriptionScreen from '../screens/SubscriptionScreen';
 import EditProfileScreen from '../screens/EditProfileScreen';
+import StudyBuddyScreen from '../screens/StudyBuddyScreen';
+import StudyBuddyRecordScreen from '../screens/StudyBuddyRecordScreen';
+import StudyBuddyAnalysisScreen from '../screens/StudyBuddyAnalysisScreen';
+import StudyBuddySubscriptionScreen from '../screens/StudyBuddySubscriptionScreen';
 
 // Auth Screens
 import LoginScreen from '../screens/LoginScreen';
@@ -114,6 +118,15 @@ const MainTabs: React.FC = () => {
         }}
       />
       <Tab.Screen
+        name="StudyBuddy"
+        component={StudyBuddyScreen}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabIcon focused={focused} iconName="book-outline" iconNameFocused="book" label={t('tabs.studyBuddy')} isTablet={isTablet} />
+          ),
+        }}
+      />
+      <Tab.Screen
         name="Profile"
         component={ProfileScreen}
         options={{
@@ -200,6 +213,28 @@ const MainNavigator: React.FC = () => {
             fontWeight: '600',
           },
           animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="StudyBuddyRecord"
+        component={StudyBuddyRecordScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="StudyBuddyAnalysis"
+        component={StudyBuddyAnalysisScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="StudyBuddySubscription"
+        component={StudyBuddySubscriptionScreen}
+        options={{
+          animation: 'slide_from_bottom',
+          presentation: 'modal',
         }}
       />
     </Stack.Navigator>

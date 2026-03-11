@@ -81,3 +81,30 @@ export interface AppState {
   isLoading: boolean;
   permissionsGranted: boolean;
 }
+
+// StudyBuddy Types
+export interface StudyDocument {
+  id: string;
+  title: string;
+  fileUri: string;
+  extractedText: string;
+  createdAt: Date;
+}
+
+export interface StudyBuddyAnalysis {
+  correctParts: string[];
+  wrongParts: Array<{ said: string; correct: string }>;
+  missingParts: string[];
+  suggestions: string[];
+}
+
+export interface StudySession {
+  id: string;
+  documentId: string;
+  documentTitle: string;
+  audioUri: string;
+  duration: number;
+  transcription: string;
+  analysis: StudyBuddyAnalysis;
+  createdAt: Date;
+}
