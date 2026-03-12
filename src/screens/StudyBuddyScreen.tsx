@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -36,7 +37,8 @@ const StudyBuddyScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { user } = useAuth();
-  const { isStudyBuddyPremium, checkStudyBuddyAccess } = usePremium();
+  const { isStudyBuddyPremium, checkStudyBuddyAccess, usage } = usePremium();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
@@ -44,29 +46,7 @@ const StudyBuddyScreen: React.FC = () => {
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const fabScale = useRef(new Animated.Value(1)).current;
   const emptyBounce = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(fabScale, {
-          toValue: 1.08,
-          duration: 1200,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(fabScale, {
-          toValue: 1,
-          duration: 1200,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    anim.start();
-    return () => anim.stop();
-  }, []);
 
   useEffect(() => {
     if (documents.length === 0 && sessions.length === 0 && !loading) {
@@ -205,9 +185,36 @@ const StudyBuddyScreen: React.FC = () => {
   const handleDocumentPress = async (doc: StudyDocument) => {
     const access = await checkStudyBuddyAccess();
     if (!access.allowed) {
-      navigation.navigate('StudyBuddySubscription');
+      // Limit dolmuş - kullanıcıya mesaj göster
+      Alert.alert(
+        t('studyBuddy.limitReached'),
+        access.message,
+        [
+          { text: t('common.cancel'), style: 'cancel' },
+          { 
+            text: 'Premium\'a Geç', 
+            onPress: () => navigation.navigate('StudyBuddySubscription') 
+          }
+        ]
+      );
       return;
     }
+
+    // Free kullanıcı için uyarı (ilk kullanım)
+    if (!isStudyBuddyPremium && access.current === 0) {
+      Alert.alert(
+        t('studyBuddy.freeTrial'),
+        t('studyBuddy.freeTrialMessage'),
+        [
+          { 
+            text: t('common.continue'), 
+            onPress: () => navigation.navigate('StudyBuddyRecord', { documentId: doc.id })
+          }
+        ]
+      );
+      return;
+    }
+
     navigation.navigate('StudyBuddyRecord', { documentId: doc.id });
   };
 
@@ -266,41 +273,6 @@ const StudyBuddyScreen: React.FC = () => {
     );
   }
 
-  if (!isStudyBuddyPremium) {
-    return (
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={[styles.paywallContent, isTablet && styles.paywallContentTablet]}
-      >
-        <View style={[styles.paywallCard, styles.paywallCardGlow]}>
-          <View style={styles.paywallEmojiRow}>
-            <Text style={styles.paywallEmoji}>📚</Text>
-            <Text style={styles.paywallEmoji}>🎤</Text>
-            <Text style={styles.paywallEmoji}>🤖</Text>
-          </View>
-          <View style={styles.paywallIconContainer}>
-            <Ionicons name="school" size={64} color={Colors.accent} />
-          </View>
-          <Text style={[styles.paywallTitle, isTablet && styles.paywallTitleTablet]}>
-            {t('studyBuddy.title')}
-          </Text>
-          <Text style={styles.paywallTagline}>Akıllı çalışma arkadaşın</Text>
-          <Text style={[styles.paywallDesc, isTablet && styles.paywallDescTablet]}>
-            {t('studyBuddy.premiumRequiredDesc')}
-          </Text>
-          <TouchableOpacity
-            style={[styles.paywallButton, styles.paywallButtonPulse]}
-            onPress={() => navigation.navigate('StudyBuddySubscription')}
-            activeOpacity={0.9}
-          >
-            <Text style={styles.paywallButtonText}>{t('studyBuddy.goPremium')}</Text>
-            <Ionicons name="arrow-forward" size={20} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    );
-  }
-
   const emptyTranslateY = emptyBounce.interpolate({
     inputRange: [0, 1],
     outputRange: [0, -8],
@@ -340,6 +312,30 @@ const StudyBuddyScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
+      {/* Free Deneme Banner */}
+      {!isStudyBuddyPremium && (
+        <View
+          style={[
+            styles.freeTrialBanner,
+            { paddingTop: 12 + Math.max(insets.top, 0) },
+          ]}
+        >
+          <View style={styles.freeTrialContent}>
+            <Ionicons name="gift" size={20} color={Colors.success} />
+            <Text style={styles.freeTrialText}>
+              📚 {t('studyBuddy.trialRemaining', { count: Math.max(0, 1 - (usage.studyBuddySessions || 0)) })}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.freeTrialButton}
+            onPress={() => navigation.navigate('StudyBuddySubscription')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.freeTrialButtonText}>Premium →</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       <View style={[styles.header, isTablet && styles.headerTablet]}>
         <View>
           <Text style={[styles.title, isTablet && styles.titleTablet]}>
@@ -349,20 +345,18 @@ const StudyBuddyScreen: React.FC = () => {
             {t('studyBuddy.subtitle')}
           </Text>
         </View>
-        <Animated.View style={{ transform: [{ scale: fabScale }] }}>
-          <TouchableOpacity
-            style={[styles.addFab, isTablet && styles.addFabTablet, styles.addFabGlow]}
-            onPress={handleAddDocument}
-            disabled={uploading}
-            activeOpacity={0.9}
-          >
-            {uploading ? (
-              <ActivityIndicator size="small" color={Colors.textPrimary} />
-            ) : (
-              <Ionicons name="add" size={28} color={Colors.textPrimary} />
-            )}
-          </TouchableOpacity>
-        </Animated.View>
+        <TouchableOpacity
+          style={[styles.addFab, isTablet && styles.addFabTablet, styles.addFabGlow]}
+          onPress={handleAddDocument}
+          disabled={uploading}
+          activeOpacity={0.9}
+        >
+          {uploading ? (
+            <ActivityIndicator size="small" color={Colors.textPrimary} />
+          ) : (
+            <Ionicons name="add" size={28} color={Colors.textPrimary} />
+          )}
+        </TouchableOpacity>
       </View>
 
       {loading ? (
@@ -427,6 +421,39 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  freeTrialBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: Colors.success + '15',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.success + '40',
+  },
+  freeTrialContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  freeTrialText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.success,
+    flex: 1,
+  },
+  freeTrialButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: Colors.success,
+    borderRadius: 8,
+  },
+  freeTrialButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
   },
   centerContainer: {
     flex: 1,

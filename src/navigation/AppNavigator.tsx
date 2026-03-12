@@ -10,6 +10,7 @@ import { Colors } from '../constants/colors';
 import LoadingScreen from '../components/LoadingScreen';
 import { RootStackParamList, MainTabParamList, AuthStackParamList } from './types';
 import { useAuth } from '../context/AuthContext';
+import { usePremium } from '../context/PremiumContext';
 
 // Main Screens
 import HomeScreen from '../screens/HomeScreen';
@@ -42,18 +43,27 @@ interface TabIconProps {
   iconNameFocused: keyof typeof Ionicons.glyphMap;
   label: string;
   isTablet: boolean;
+  badge?: string;
+  badgeColor?: string;
 }
 
-const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, label, isTablet }) => (
+const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, label, isTablet, badge, badgeColor }) => (
   <View style={[styles.tabIconContainer, isTablet && styles.tabIconContainerTablet]}>
-    <Ionicons
-      name={focused ? iconNameFocused : iconName}
-      size={isTablet ? 26 : 24}
-      color={focused ? Colors.primary : Colors.textMuted}
-    />
-    <Text 
+    <View>
+      <Ionicons
+        name={focused ? iconNameFocused : iconName}
+        size={isTablet ? 26 : 24}
+        color={focused ? Colors.primary : Colors.textMuted}
+      />
+      {badge && (
+        <View style={[styles.tabBadge, { backgroundColor: badgeColor || Colors.success }]}>
+          <Text style={styles.tabBadgeText}>{badge}</Text>
+        </View>
+      )}
+    </View>
+    <Text
       style={[
-        styles.tabLabel, 
+        styles.tabLabel,
         isTablet && styles.tabLabelTablet,
         focused && styles.tabLabelFocused
       ]}
@@ -68,6 +78,16 @@ const MainTabs: React.FC = () => {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
+  const { isPremium, isStudyBuddyPremium } = usePremium();
+  
+  // StudyBuddy tab badge
+  const getStudyBuddyBadge = () => {
+    if (isStudyBuddyPremium) return undefined;
+    if (isPremium) return { text: '⭐', color: '#FF9500' };
+    return { text: '🎁', color: Colors.success };
+  };
+
+  const studyBuddyBadge = getStudyBuddyBadge();
   
   // Tablet için tab bar genişliğini sınırla
   const tabBarMaxWidth = isTablet ? Math.min(width, 600) : width;
@@ -122,7 +142,15 @@ const MainTabs: React.FC = () => {
         component={StudyBuddyScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconName="book-outline" iconNameFocused="book" label={t('tabs.studyBuddy')} isTablet={isTablet} />
+            <TabIcon 
+              focused={focused} 
+              iconName="book-outline" 
+              iconNameFocused="book" 
+              label={t('tabs.studyBuddy')} 
+              isTablet={isTablet}
+              badge={studyBuddyBadge?.text}
+              badgeColor={studyBuddyBadge?.color}
+            />
           ),
         }}
       />
@@ -307,6 +335,22 @@ const styles = StyleSheet.create({
   },
   tabLabelFocused: {
     color: Colors.primary,
+  },
+  tabBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  tabBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.textPrimary,
   },
 });
 

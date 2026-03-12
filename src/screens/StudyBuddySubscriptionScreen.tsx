@@ -177,14 +177,46 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
         setLoading(false);
         return;
       }
+      if (!user?.uid) {
+        Alert.alert(t('subscription.accountRequired'), t('subscription.accountRequiredMessage'));
+        return;
+      }
+
+      // Önce Firestore'daki hesap durumunu kontrol et
+      const accountHasStudyBuddy = await getUserStudyBuddyStatus(user.uid, user.email);
+      if (accountHasStudyBuddy) {
+        await refreshPremium();
+        Alert.alert(t('subscription.alreadyPremium'), t('subscription.alreadyPremiumMessage'));
+        return;
+      }
+
       const purchases = await iapService.restorePurchases();
-      const sbPurchase = Array.isArray(purchases) ? purchases.find((p: any) => isStudyBuddyProduct(p.productId)) : null;
-      if (sbPurchase && user?.uid) {
-        await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
+      const sbPurchases = Array.isArray(purchases)
+        ? purchases.filter((p: any) => isStudyBuddyProduct(p.productId))
+        : [];
+
+      // Receipt'in süresini kontrol et
+      const now = Date.now();
+      const validPurchase = sbPurchases.find((p: any) => {
+        const txDate = p.transactionDate || p.purchaseDate || 0;
+        const txTime = typeof txDate === 'number' ? txDate : new Date(txDate).getTime();
+        if (!txTime) return true;
+        const isYearly = (p.productId || '').toLowerCase().includes('yearly');
+        const maxDuration = isYearly ? 365 * 24 * 60 * 60 * 1000 : 35 * 24 * 60 * 60 * 1000;
+        return (now - txTime) < maxDuration;
+      });
+
+      if (validPurchase) {
+        await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(validPurchase.productId));
         await refreshPremium();
         Alert.alert(t('common.success'), t('subscription.restoreSuccess'), [
           { text: t('common.ok'), onPress: () => navigation.goBack() },
         ]);
+      } else if (sbPurchases.length > 0) {
+        Alert.alert(
+          t('subscription.info'),
+          t('subscription.subscriptionExpired') || 'Aboneliğinizin süresi dolmuş. Yeni bir abonelik satın alabilirsiniz.'
+        );
       } else {
         Alert.alert(t('subscription.info'), t('subscription.restoreInfo'));
       }

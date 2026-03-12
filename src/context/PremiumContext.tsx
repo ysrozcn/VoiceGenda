@@ -5,6 +5,7 @@ import {
   getUserStudyBuddyStatus,
   getMonthlyUsage,
   canUseFeature,
+  canUseStudyBuddy,
   incrementUsage,
   MonthlyUsage,
 } from '../services/premiumService';
@@ -19,9 +20,9 @@ interface PremiumContextType {
     type: 'summaries' | 'mindMaps' | 'quizzes',
     requestedCount?: number
   ) => Promise<{ allowed: boolean; message?: string }>;
-  checkStudyBuddyAccess: () => Promise<{ allowed: boolean; message?: string }>;
+  checkStudyBuddyAccess: () => Promise<{ allowed: boolean; message?: string; current?: number; limit?: number }>;
   recordUsage: (
-    type: 'summaries' | 'mindMaps' | 'quizzes',
+    type: 'summaries' | 'mindMaps' | 'quizzes' | 'studyBuddySessions',
     count?: number
   ) => Promise<void>;
 }
@@ -36,6 +37,7 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
     summaries: 0,
     mindMaps: 0,
     quizzes: 0,
+    studyBuddySessions: 0,
   });
   const [loading, setLoading] = useState(true);
 
@@ -43,7 +45,7 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
     if (!user?.uid) {
       setIsPremium(false);
       setIsStudyBuddyPremium(false);
-      setUsage({ summaries: 0, mindMaps: 0, quizzes: 0 });
+      setUsage({ summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 });
       setLoading(false);
       return;
     }
@@ -59,7 +61,7 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
       const [premium, studyBuddyPremium, monthlyUsage] = await Promise.all([
         timeout(getUserPremiumStatus(user.uid, user.email), 5000, false),
         timeout(getUserStudyBuddyStatus(user.uid, user.email), 5000, false),
-        timeout(getMonthlyUsage(user.uid), 5000, { summaries: 0, mindMaps: 0, quizzes: 0 }),
+        timeout(getMonthlyUsage(user.uid), 5000, { summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 }),
       ]);
       setIsPremium(premium);
       setIsStudyBuddyPremium(studyBuddyPremium);
@@ -68,7 +70,7 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
       console.error('[Premium] refreshPremium hatası:', error);
       setIsPremium(false);
       setIsStudyBuddyPremium(false);
-      setUsage({ summaries: 0, mindMaps: 0, quizzes: 0 });
+      setUsage({ summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 });
     } finally {
       setLoading(false);
     }
@@ -96,18 +98,17 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
     if (!user?.uid) {
       return { allowed: false, message: 'Giriş yapmanız gerekiyor.' };
     }
-    const hasAccess = await getUserStudyBuddyStatus(user.uid, user.email);
-    if (hasAccess) {
-      return { allowed: true };
-    }
+    const result = await canUseStudyBuddy(user.uid);
     return {
-      allowed: false,
-      message: 'StudyBuddy özelliğini kullanmak için StudyBuddy aboneliğine ihtiyacınız var.',
+      allowed: result.allowed,
+      message: result.message,
+      current: result.current,
+      limit: result.limit,
     };
   };
 
   const recordUsage = async (
-    type: 'summaries' | 'mindMaps' | 'quizzes',
+    type: 'summaries' | 'mindMaps' | 'quizzes' | 'studyBuddySessions',
     count: number = 1
   ) => {
     if (!user?.uid) return;

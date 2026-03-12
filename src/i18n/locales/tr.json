@@ -36,7 +36,9 @@
     "noNotesYet": "Henüz not yok",
     "noNotesDesc": "İlk sesli notunuzu kaydetmek için aşağıdaki butona tıklayın",
     "startRecording": "Kayıt Başlat",
-    "summaryAvailable": "Özet mevcut"
+    "summaryAvailable": "Özet mevcut",
+    "tryStudyBuddy": "StudyBuddy'yi Deneyin!",
+    "tryStudyBuddyDesc": "PDF'lerinizi yükleyip sesli anlatın, AI geri bildirim alsın"
   },
   "calendar": {
     "title": "Ajanda",
@@ -237,6 +239,7 @@
     "restoreInfo": "Geri yüklenecek abonelik bulunamadı.",
     "restoreError": "Abonelik geri yüklenirken bir hata oluştu.",
     "restoreSuccessMessage": "Cihazdaki satın alım hesabınıza bağlandı.",
+    "subscriptionExpired": "Aboneliğinizin süresi dolmuş. Yeni bir abonelik satın alabilirsiniz.",
     "headerTitle": "Premium Abonelik",
     "testMode": "Test Modu",
     "testModePurchase": "Expo Go'da satın alma işlemi simüle edildi. Gerçek satın alma için development veya production build gerekli.",
@@ -264,7 +267,13 @@
     "premiumMember": "Premium Üyesiniz! 🎉",
     "premiumMemberDesc": "Tüm premium özelliklere erişiminiz var. Keyifli kullanımlar!",
     "renewSubscription": "Aboneliği Yenile",
-    "info": "Bilgi"
+    "info": "Bilgi",
+    "studyBuddyPremium": "StudyBuddy Premium",
+    "includesPremiumFeatures": "Tüm premium özellikleri içerir",
+    "studyBuddyNotIncluded": "StudyBuddy içermez",
+    "studyBuddyRequiresUpgrade": "StudyBuddy için ayrı abonelik gerekir",
+    "compareFeatures": "Plan Karşılaştırması",
+    "priceNote": "Fiyatlar App Store hesabınızın bölgesine göre gösterilir"
   },
   "studyBuddy": {
     "title": "StudyBuddy",
@@ -300,7 +309,12 @@
     "selectMonthly": "Aylık Planı Seç",
     "selectYearly": "Yıllık Planı Seç",
     "purchaseSuccess": "StudyBuddy aktif!",
-    "purchaseSuccessMessage": "StudyBuddy özelliklerine erişebilirsiniz."
+    "purchaseSuccessMessage": "StudyBuddy özelliklerine erişebilirsiniz.",
+    "freeTrial": "Ücretsiz Deneme",
+    "freeTrialMessage": "Bu ay 1 adet ücretsiz StudyBuddy oturumunuz var.",
+    "trialRemaining": "{{count}} deneme hakkınız kaldı",
+    "limitReached": "StudyBuddy limit aşıldı",
+    "limitReachedMessage": "Ücretsiz planda ayda 1 oturum kullanabilirsiniz. Premium'a geçin!"
   },
   "auth": {
     "login": "Giriş Yap",
@@ -352,7 +366,10 @@
     "permissionRequired": "İzin Gerekli",
     "permissionRequiredMessage": "Ses kaydı yapabilmek için mikrofon erişimi gereklidir.",
     "permissionError": "İzinler alınırken bir hata oluştu.",
-    "permissionsGranted": "✓ İzinler verildi"
+    "permissionsGranted": "✓ İzinler verildi",
+    "studyBuddyTitle": "StudyBuddy ile Ders Çalışın",
+    "studyBuddyDesc": "PDF dokümanlarınızı yükleyin, sesli anlatın. AI sizi analiz edip eksiklerinizi ve doğrularınızı göstersin.",
+    "studyBuddyFreeTrial": "Free kullanıcılar 1 oturum deneyebilir!"
   },
   "date": {
     "today": "Bugün",

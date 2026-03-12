@@ -26,7 +26,7 @@ const HomeScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { state, getTopicById } = useApp();
-  const { isPremium } = usePremium();
+  const { isPremium, isStudyBuddyPremium } = usePremium();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
@@ -118,21 +118,62 @@ const HomeScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Ücretsiz Plan Badge */}
-      {!isPremium && (
+      {/* Premium/StudyBuddy Banners */}
+      {!isPremium && !isStudyBuddyPremium && (
+        <>
+          {/* StudyBuddy Banner - Üstte ve vurgulu */}
+          <TouchableOpacity
+            style={[styles.premiumBanner, styles.studyBuddyBanner]}
+            onPress={() => navigation.navigate('StudyBuddySubscription')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="school" size={24} color={Colors.primary} />
+            <View style={styles.premiumBannerTextContainer}>
+              <Text style={[styles.premiumBannerTitle, { color: Colors.primary }]}>
+                {t('home.tryStudyBuddy')}
+              </Text>
+              <Text style={styles.premiumBannerText}>
+                {t('home.tryStudyBuddyDesc')}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
+          </TouchableOpacity>
+
+          {/* Normal Premium Banner */}
+          <TouchableOpacity
+            style={styles.premiumBanner}
+            onPress={() => navigation.navigate('Subscription')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="diamond-outline" size={20} color={Colors.accent} />
+            <View style={styles.premiumBannerTextContainer}>
+              <Text style={styles.premiumBannerTitle}>{t('home.freePlan')}</Text>
+              <Text style={styles.premiumBannerText}>
+                {t('home.freePlanDesc')}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
+          </TouchableOpacity>
+        </>
+      )}
+
+      {/* Normal Premium ama StudyBuddy yok - StudyBuddy tanıtımı göster */}
+      {isPremium && !isStudyBuddyPremium && (
         <TouchableOpacity
-          style={styles.premiumBanner}
-          onPress={() => navigation.navigate('Subscription')}
+          style={[styles.premiumBanner, styles.studyBuddyBanner]}
+          onPress={() => navigation.navigate('StudyBuddySubscription')}
           activeOpacity={0.8}
         >
-          <Ionicons name="diamond-outline" size={20} color={Colors.accent} />
+          <Ionicons name="school" size={24} color={Colors.primary} />
           <View style={styles.premiumBannerTextContainer}>
-            <Text style={styles.premiumBannerTitle}>{t('home.freePlan')}</Text>
+            <Text style={[styles.premiumBannerTitle, { color: Colors.primary }]}>
+              {t('home.tryStudyBuddy')}
+            </Text>
             <Text style={styles.premiumBannerText}>
-              {t('home.freePlanDesc')}
+              {t('home.tryStudyBuddyDesc')}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
+          <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
         </TouchableOpacity>
       )}
 
@@ -184,10 +225,20 @@ const styles = StyleSheet.create({
     borderColor: Colors.accent + '40',
     borderRadius: 16,
     marginHorizontal: 20,
-    marginBottom: 24,
+    marginBottom: 16,
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 12,
+  },
+  studyBuddyBanner: {
+    backgroundColor: Colors.primary + '15',
+    borderColor: Colors.primary + '50',
+    borderWidth: 2,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
   premiumBannerTextContainer: {
     flex: 1,

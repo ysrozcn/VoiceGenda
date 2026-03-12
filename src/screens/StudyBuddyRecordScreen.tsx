@@ -20,6 +20,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
+import { usePremium } from '../context/PremiumContext';
 import { formatDuration } from '../utils/dateUtils';
 import { MAX_RECORDING_DURATION_SEC, getAudioDuration } from '../utils/audioUtils';
 import { RootStackParamList } from '../navigation/types';
@@ -42,6 +43,7 @@ const StudyBuddyRecordScreen: React.FC = () => {
   const route = useRoute<StudyBuddyRecordRouteProp>();
   const { documentId } = route.params;
   const { user } = useAuth();
+  const { recordUsage } = usePremium();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
@@ -191,6 +193,9 @@ const StudyBuddyRecordScreen: React.FC = () => {
       const sessions = await loadStudySessions(user.uid);
       const updated = [session, ...sessions];
       await saveStudySessions(updated, user.uid);
+
+      // StudyBuddy usage'ı artır
+      await recordUsage('studyBuddySessions', 1);
 
       navigation.replace('StudyBuddyAnalysis', { sessionId: session.id });
     } catch (error: any) {

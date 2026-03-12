@@ -21,7 +21,7 @@ const ProfileScreen: React.FC = () => {
   const { t } = useTranslation();
   const { locale, setLocale } = useLanguage();
   const { user, signOut, deleteAccount, loading } = useAuth();
-  const { isPremium, loading: checkingPremium } = usePremium();
+  const { isPremium, isStudyBuddyPremium, loading: checkingPremium } = usePremium();
   const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
@@ -174,24 +174,64 @@ const ProfileScreen: React.FC = () => {
         <View style={styles.cardHeader}>
           <View style={styles.cardIconContainer}>
             <Ionicons 
-              name={isPremium ? "diamond" : "diamond-outline"} 
+              name={isStudyBuddyPremium ? "school" : isPremium ? "diamond" : "diamond-outline"} 
               size={24} 
-              color={isPremium ? Colors.accent : Colors.accent} 
+              color={isStudyBuddyPremium ? Colors.primary : Colors.accent} 
             />
           </View>
           <View style={styles.cardTitleContainer}>
-            <Text style={[styles.cardTitle, isTablet && styles.cardTitleTablet]}>{t('profile.subscription')}</Text>
+            <Text style={[styles.cardTitle, isTablet && styles.cardTitleTablet]}>
+              {t('profile.subscription')}
+            </Text>
             {checkingPremium ? (
               <Text style={[styles.cardSubtitle, isTablet && styles.cardSubtitleTablet]}>
                 {t('profile.checking')}
               </Text>
             ) : (
-              <Text style={[styles.cardSubtitle, isTablet && styles.cardSubtitleTablet]}>
-                {isPremium ? t('profile.premiumPlan') : t('profile.freePlan')}
-              </Text>
+              <>
+                <Text style={[styles.cardSubtitle, isTablet && styles.cardSubtitleTablet]}>
+                  {isStudyBuddyPremium 
+                    ? t('subscription.studyBuddyPremium')
+                    : isPremium 
+                    ? t('profile.premiumPlan') 
+                    : t('profile.freePlan')}
+                </Text>
+                {isStudyBuddyPremium && (
+                  <Text style={[styles.planIncludesText]}>
+                    {t('subscription.includesPremiumFeatures')}
+                  </Text>
+                )}
+              </>
             )}
           </View>
         </View>
+
+        {/* Premium durumuna göre badge/button */}
+        {isStudyBuddyPremium && (
+          <View style={[styles.premiumBadge, styles.studyBuddyBadge]}>
+            <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
+            <Text style={styles.premiumBadgeText}>{t('profile.activePremium')}</Text>
+          </View>
+        )}
+
+        {!isStudyBuddyPremium && isPremium && (
+          <>
+            <View style={styles.premiumBadge}>
+              <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
+              <Text style={styles.premiumBadgeText}>{t('profile.activePremium')}</Text>
+            </View>
+            <TouchableOpacity 
+              style={[styles.upgradeButton, styles.studyBuddyUpgradeButton]}
+              onPress={() => navigation.navigate('StudyBuddySubscription')}
+            >
+              <Text style={[styles.upgradeButtonText, { color: Colors.primary }]}>
+                StudyBuddy'ye Geç
+              </Text>
+              <Ionicons name="arrow-forward" size={16} color={Colors.primary} />
+            </TouchableOpacity>
+          </>
+        )}
+
         {!isPremium && (
           <TouchableOpacity 
             style={styles.upgradeButton}
@@ -200,12 +240,6 @@ const ProfileScreen: React.FC = () => {
             <Text style={styles.upgradeButtonText}>{t('profile.upgradeToPremium')}</Text>
             <Ionicons name="arrow-forward" size={16} color={Colors.primary} />
           </TouchableOpacity>
-        )}
-        {isPremium && (
-          <View style={styles.premiumBadge}>
-            <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
-            <Text style={styles.premiumBadgeText}>{t('profile.activePremium')}</Text>
-          </View>
         )}
       </View>
 
@@ -468,6 +502,21 @@ const styles = StyleSheet.create({
   },
   cardSubtitleTablet: {
     fontSize: 14,
+  },
+  planIncludesText: {
+    fontSize: 11,
+    color: Colors.success,
+    marginTop: 4,
+    fontWeight: '500',
+  },
+  studyBuddyBadge: {
+    backgroundColor: Colors.primary + '15',
+    borderColor: Colors.primary + '40',
+  },
+  studyBuddyUpgradeButton: {
+    backgroundColor: Colors.primary + '15',
+    borderColor: Colors.primary + '40',
+    marginTop: 8,
   },
   upgradeButton: {
     flexDirection: 'row',

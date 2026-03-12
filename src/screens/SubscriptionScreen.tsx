@@ -220,7 +220,22 @@ const SubscriptionScreen: React.FC = () => {
       // StudyBuddy planları normal abonelik alanında da gösterilir (StudyBuddy premium içeriğini kapsar)
       const allProducts = [...normalProducts, ...(studyBuddyProducts || [])];
       console.log('[IAP] SubscriptionScreen:', allProducts.length, 'ürün alındı (normal:', normalProducts.length, ', StudyBuddy:', studyBuddyProducts?.length ?? 0, ')');
-      setProducts(allProducts);
+      
+      // Planları sırala: StudyBuddy önce, sonra normal premium
+      const sortedProducts = allProducts.sort((a, b) => {
+        const aIsStudyBuddy = isStudyBuddyProduct(a.productId);
+        const bIsStudyBuddy = isStudyBuddyProduct(b.productId);
+        if (aIsStudyBuddy && !bIsStudyBuddy) return -1;
+        if (!aIsStudyBuddy && bIsStudyBuddy) return 1;
+        // Aynı tip ise yearly önce
+        const aIsYearly = a.productId.toLowerCase().includes('yearly');
+        const bIsYearly = b.productId.toLowerCase().includes('yearly');
+        if (aIsYearly && !bIsYearly) return -1;
+        if (!aIsYearly && bIsYearly) return 1;
+        return 0;
+      });
+      
+      setProducts(sortedProducts);
     } catch (error: any) {
       console.error('[IAP] SubscriptionScreen: Hata:', error?.message);
       
@@ -340,24 +355,8 @@ const SubscriptionScreen: React.FC = () => {
       Alert.alert(t('subscription.alreadyPremium'), t('subscription.alreadyPremiumMessage'));
       return;
     }
-    // Hesapta premium yok - cihazda eski Sandbox verisi. Restore dene
-    try {
-      const service = getIapService();
-      if (service) {
-        const purchases = await service.restorePurchases();
-        if (Array.isArray(purchases) && purchases.length > 0) {
-          const sbPurchase = purchases.find((p: any) => isStudyBuddyProduct(p.productId));
-          const normalPurchase = purchases.find((p: any) => !isStudyBuddyProduct(p.productId));
-          if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
-          if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(normalPurchase.productId));
-          await refreshPremium();
-          Alert.alert(t('common.success'), t('subscription.restoreSuccessMessage'));
-          return;
-        }
-      }
-    } catch (e) {
-      console.warn('[IAP] Restore denemesi:', e);
-    }
+    // Hesapta premium yok - cihazda eski receipt var ama otomatik bağlama
+    // Bu hesap için yeni satın alım gerektiğini bildir
     Alert.alert(
       t('subscription.purchaseNotFound'),
       t('subscription.purchaseNotFoundMessage'),
@@ -384,32 +383,73 @@ const SubscriptionScreen: React.FC = () => {
         return;
       }
       
+      if (!user?.uid) {
+        Alert.alert(t('subscription.accountRequired'), t('subscription.accountRequiredMessage'));
+        return;
+      }
+
+      // Önce Firestore'daki hesap durumunu kontrol et
+      const accountHasPremium = await getUserPremiumStatus(user.uid, user.email);
+      if (accountHasPremium) {
+        await refreshPremium();
+        Alert.alert(t('subscription.alreadyPremium'), t('subscription.alreadyPremiumMessage'));
+        return;
+      }
+
       const service = getIapService();
       if (!service) {
         throw new Error('IAP servisi kullanılamıyor');
       }
       
       const purchases = await service.restorePurchases();
-      const hasSubscription = Array.isArray(purchases) && purchases.length > 0;
-      
-      // Cihazda abonelik varsa hesaba bağla (normal + StudyBuddy)
-      if (hasSubscription && user?.uid) {
-        try {
-          const sbPurchase = purchases.find((p: any) => isStudyBuddyProduct(p.productId));
-          const normalPurchase = purchases.find((p: any) => !isStudyBuddyProduct(p.productId));
-          if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
-          if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(normalPurchase.productId));
-          await refreshPremium();
-        } catch (err) {
-          console.error('[IAP] Restore Firestore kaydı hatası:', err);
-        }
-      }
-      
-      if (hasSubscription) {
-        Alert.alert(t('common.success'), t('subscription.restoreSuccess'));
-      } else {
+      const allProductIds = [
+        ...STUDY_BUDDY_PRODUCT_IDS,
+        'com.voicebook.app.premium.monthly',
+        'com.voicebook.app.premium.yearly',
+      ];
+      const relevantPurchases = Array.isArray(purchases)
+        ? purchases.filter((p: any) => allProductIds.includes(p.productId))
+        : [];
+
+      if (relevantPurchases.length === 0) {
         Alert.alert(t('subscription.info'), t('subscription.restoreInfo'));
+        return;
       }
+
+      // Receipt doğrulaması: transactionDate kontrolü
+      // Sandbox'ta subscription'lar hızlı yenilenir (aylık = 5 dk, yıllık = 1 saat)
+      // Süresi dolmuş subscription'ları filtrele
+      const now = Date.now();
+      const validPurchases = relevantPurchases.filter((p: any) => {
+        const txDate = p.transactionDate || p.purchaseDate || 0;
+        const txTime = typeof txDate === 'number' ? txDate : new Date(txDate).getTime();
+        if (!txTime) return true; // Tarih bilgisi yoksa geçerli say
+        const productId = p.productId || '';
+        const isYearly = productId.toLowerCase().includes('yearly') || productId.toLowerCase().includes('year');
+        const maxDuration = isYearly ? 365 * 24 * 60 * 60 * 1000 : 35 * 24 * 60 * 60 * 1000;
+        return (now - txTime) < maxDuration;
+      });
+
+      if (validPurchases.length === 0) {
+        Alert.alert(
+          t('subscription.info'),
+          t('subscription.subscriptionExpired') || 'Aboneliğinizin süresi dolmuş. Yeni bir abonelik satın alabilirsiniz.'
+        );
+        return;
+      }
+
+      // Geçerli purchase'lar ile hesabı premium yap
+      try {
+        const sbPurchase = validPurchases.find((p: any) => isStudyBuddyProduct(p.productId));
+        const normalPurchase = validPurchases.find((p: any) => !isStudyBuddyProduct(p.productId));
+        if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
+        if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(normalPurchase.productId));
+        await refreshPremium();
+      } catch (err) {
+        console.error('[IAP] Restore Firestore kaydı hatası:', err);
+      }
+
+      Alert.alert(t('common.success'), t('subscription.restoreSuccess'));
     } catch (error: any) {
       Alert.alert(t('common.error'), error?.message || t('subscription.restoreError'));
     } finally {
@@ -537,6 +577,68 @@ const SubscriptionScreen: React.FC = () => {
         </View>
       </View>
 
+      {/* Plan Karşılaştırması */}
+      <View style={styles.comparisonContainer}>
+        <View style={styles.sectionHeader}>
+          <Ionicons name="git-compare" size={28} color={Colors.accent} />
+          <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>
+            {t('subscription.compareFeatures')}
+          </Text>
+        </View>
+        
+        <View style={styles.comparisonTable}>
+          {/* StudyBuddy Premium */}
+          <View style={styles.comparisonRow}>
+            <View style={styles.comparisonHeader}>
+              <Ionicons name="school" size={20} color={Colors.primary} />
+              <Text style={styles.comparisonTitle}>{t('subscription.studyBuddyPremium')}</Text>
+            </View>
+            <View style={styles.comparisonFeatures}>
+              <View style={styles.comparisonFeature}>
+                <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
+                <Text style={styles.comparisonFeatureText}>Tüm Premium özellikler</Text>
+              </View>
+              <View style={styles.comparisonFeature}>
+                <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
+                <Text style={styles.comparisonFeatureText}>PDF yükleme ve analiz</Text>
+              </View>
+              <View style={styles.comparisonFeature}>
+                <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
+                <Text style={styles.comparisonFeatureText}>Sesli ders anlatımı</Text>
+              </View>
+              <View style={styles.comparisonFeature}>
+                <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
+                <Text style={styles.comparisonFeatureText}>AI destekli geri bildirim</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Normal Premium */}
+          <View style={styles.comparisonRow}>
+            <View style={styles.comparisonHeader}>
+              <Ionicons name="diamond" size={20} color={Colors.accent} />
+              <Text style={styles.comparisonTitle}>Premium</Text>
+            </View>
+            <View style={styles.comparisonFeatures}>
+              <View style={styles.comparisonFeature}>
+                <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
+                <Text style={styles.comparisonFeatureText}>Sınırsız özet, quiz, mind map</Text>
+              </View>
+              <View style={styles.comparisonFeature}>
+                <Ionicons name="close-circle" size={18} color={Colors.error} />
+                <Text style={[styles.comparisonFeatureText, { color: Colors.textSecondary }]}>StudyBuddy özellikleri</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Fiyat notu */}
+        <View style={styles.priceNoteContainer}>
+          <Ionicons name="information-circle-outline" size={16} color={Colors.textSecondary} />
+          <Text style={styles.priceNoteText}>{t('subscription.priceNote')}</Text>
+        </View>
+      </View>
+
       {/* Plans */}
       {products.length > 0 ? (
         <View style={styles.plansContainer}>
@@ -573,7 +675,7 @@ const SubscriptionScreen: React.FC = () => {
                 {isStudyBuddy && (
                   <View style={[styles.popularBadge, styles.studyBuddyBadge]}>
                     <Ionicons name="school" size={12} color={Colors.textPrimary} />
-                    <Text style={styles.popularBadgeText}>StudyBuddy</Text>
+                    <Text style={styles.popularBadgeText}>StudyBuddy + Premium</Text>
                   </View>
                 )}
                 {isYearly && savings > 0 && !isStudyBuddy && (
@@ -605,6 +707,26 @@ const SubscriptionScreen: React.FC = () => {
                     </Text>
                   </View>
                 </View>
+
+                {/* StudyBuddy içerik bilgisi */}
+                {isStudyBuddy && (
+                  <View style={styles.includesBadge}>
+                    <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
+                    <Text style={styles.includesText}>
+                      {t('subscription.includesPremiumFeatures')}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Normal Premium uyarısı */}
+                {!isStudyBuddy && (
+                  <View style={styles.warningBadge}>
+                    <Ionicons name="information-circle" size={16} color={Colors.warning || '#FF9500'} />
+                    <Text style={styles.warningText}>
+                      {t('subscription.studyBuddyNotIncluded')}
+                    </Text>
+                  </View>
+                )}
 
                 {product?.freeTrialPeriod && (
                   <View style={styles.trialBadge}>
@@ -899,6 +1021,88 @@ const styles = StyleSheet.create({
   studyBuddyBadge: {
     backgroundColor: Colors.primary,
     shadowColor: Colors.primary,
+  },
+  includesBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 24,
+    paddingVertical: 8,
+    backgroundColor: Colors.success + '15',
+    borderRadius: 8,
+    marginBottom: 8,
+    marginHorizontal: 24,
+  },
+  includesText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.success,
+  },
+  warningBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 24,
+    paddingVertical: 8,
+    backgroundColor: '#FF950015',
+    borderRadius: 8,
+    marginBottom: 8,
+    marginHorizontal: 24,
+  },
+  warningText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FF9500',
+  },
+  comparisonContainer: {
+    marginBottom: 32,
+  },
+  comparisonTable: {
+    gap: 16,
+  },
+  comparisonRow: {
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  comparisonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 16,
+  },
+  comparisonTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  comparisonFeatures: {
+    gap: 10,
+  },
+  comparisonFeature: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  comparisonFeatureText: {
+    fontSize: 14,
+    color: Colors.textPrimary,
+    fontWeight: '500',
+  },
+  priceNoteContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+    paddingHorizontal: 12,
+  },
+  priceNoteText: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    fontStyle: 'italic',
+    flex: 1,
   },
   popularBadgeText: {
     fontSize: 12,

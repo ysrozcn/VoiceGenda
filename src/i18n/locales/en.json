@@ -36,7 +36,9 @@
     "noNotesYet": "No notes yet",
     "noNotesDesc": "Tap the button below to record your first voice note",
     "startRecording": "Start Recording",
-    "summaryAvailable": "Summary available"
+    "summaryAvailable": "Summary available",
+    "tryStudyBuddy": "Try StudyBuddy!",
+    "tryStudyBuddyDesc": "Upload PDFs, explain aloud, and get AI feedback"
   },
   "calendar": {
     "title": "Calendar",
@@ -237,6 +239,7 @@
     "restoreInfo": "No subscription found to restore.",
     "restoreError": "An error occurred while restoring subscription.",
     "restoreSuccessMessage": "Connected to your device purchase account.",
+    "subscriptionExpired": "Your subscription has expired. You can purchase a new subscription.",
     "headerTitle": "Premium Subscription",
     "testMode": "Test Mode",
     "testModePurchase": "Purchase simulated in Expo Go. Use development or production build for real purchases.",
@@ -264,7 +267,13 @@
     "premiumMember": "You're Premium! 🎉",
     "premiumMemberDesc": "You have access to all premium features. Enjoy!",
     "renewSubscription": "Renew Subscription",
-    "info": "Info"
+    "info": "Info",
+    "studyBuddyPremium": "StudyBuddy Premium",
+    "includesPremiumFeatures": "Includes all premium features",
+    "studyBuddyNotIncluded": "StudyBuddy not included",
+    "studyBuddyRequiresUpgrade": "Separate subscription required for StudyBuddy",
+    "compareFeatures": "Compare Plans",
+    "priceNote": "Prices shown based on your App Store account region"
   },
   "studyBuddy": {
     "title": "StudyBuddy",
@@ -300,7 +309,12 @@
     "selectMonthly": "Select Monthly Plan",
     "selectYearly": "Select Yearly Plan",
     "purchaseSuccess": "StudyBuddy activated!",
-    "purchaseSuccessMessage": "You now have access to StudyBuddy features."
+    "purchaseSuccessMessage": "You now have access to StudyBuddy features.",
+    "freeTrial": "Free Trial",
+    "freeTrialMessage": "You have 1 free StudyBuddy session this month.",
+    "trialRemaining": "{{count}} trial(s) remaining",
+    "limitReached": "StudyBuddy limit reached",
+    "limitReachedMessage": "Free plan allows 1 session per month. Upgrade to Premium!"
   },
   "auth": {
     "login": "Sign In",
@@ -352,7 +366,10 @@
     "permissionRequired": "Permission Required",
     "permissionRequiredMessage": "Microphone access is required for voice recording.",
     "permissionError": "An error occurred while requesting permissions.",
-    "permissionsGranted": "✓ Permissions granted"
+    "permissionsGranted": "✓ Permissions granted",
+    "studyBuddyTitle": "Study with StudyBuddy",
+    "studyBuddyDesc": "Upload your PDF documents, explain aloud. AI analyzes and shows what you missed and got right.",
+    "studyBuddyFreeTrial": "Free users can try 1 session!"
   },
   "date": {
     "today": "Today",

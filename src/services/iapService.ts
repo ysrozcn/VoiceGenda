@@ -51,6 +51,7 @@ class IAPService {
   private purchaseUpdateSubscription: any = null;
   private purchaseErrorSubscription: any = null;
   private isInitialized: boolean = false;
+  private _isPurchasing: boolean = false;
 
   /**
    * IAP servisini başlat
@@ -93,15 +94,17 @@ class IAPService {
    * Purchase güncellemelerini dinle
    */
   private setupPurchaseListeners() {
-    // Başarılı purchase'ları dinle
     this.purchaseUpdateSubscription = RNIap.purchaseUpdatedListener(
       async (purchase: any) => {
         try {
-          // Purchase'ı doğrula ve tamamla
           await this.finishTransaction(purchase);
           
-          // Purchase başarılı event'ini tetikle
-          if (this.onPurchaseSuccess) {
+          // Sadece aktif satın alım sırasında tetikle.
+          // Sandbox'ta eski pending transaction'lar initConnection sonrası
+          // otomatik olarak bu listener'ı tetikler - bu durumda hesaba
+          // premium yazılmamalı.
+          if (this._isPurchasing && this.onPurchaseSuccess) {
+            this._isPurchasing = false;
             this.onPurchaseSuccess({
               transactionReceipt: purchase.transactionReceipt || '',
               productId: purchase.productId,
@@ -111,6 +114,7 @@ class IAPService {
           }
         } catch (error) {
           console.error('Purchase işleme hatası:', error);
+          this._isPurchasing = false;
           if (this.onPurchaseError) {
             this.onPurchaseError(error as Error);
           }
@@ -409,7 +413,8 @@ class IAPService {
         await this.initialize();
       }
 
-      // react-native-iap v14+: request objesi ve type: 'subs' gerekli
+      this._isPurchasing = true;
+
       await RNIap.requestPurchase({
         request: {
           apple: { sku: productId },
@@ -418,9 +423,9 @@ class IAPService {
         type: 'subs',
       });
     } catch (error: any) {
+      this._isPurchasing = false;
       console.error('Subscription satın alma hatası:', error);
       
-      // Kullanıcı iptal ettiyse hata fırlatma
       if (error.code === 'E_USER_CANCELLED') {
         throw new Error('Satın alma iptal edildi');
       }

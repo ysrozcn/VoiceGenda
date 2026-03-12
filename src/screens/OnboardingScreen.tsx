@@ -29,6 +29,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
 
   const steps = [
     { icon: '🎙️', title: t('onboarding.welcome'), description: t('onboarding.welcomeDesc'), isPermission: false },
+    { icon: '📚', title: t('onboarding.studyBuddyTitle'), description: t('onboarding.studyBuddyDesc'), isPermission: false, highlight: t('onboarding.studyBuddyFreeTrial') },
     { icon: '📁', title: t('onboarding.organizeNotes'), description: t('onboarding.organizeNotesDesc'), isPermission: false },
     { icon: '🤖', title: t('onboarding.aiSummaries'), description: t('onboarding.aiSummariesDesc'), isPermission: false },
     { icon: '🔐', title: t('onboarding.permissions'), description: t('onboarding.permissionsDesc'), isPermission: true },
@@ -116,6 +117,13 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
 
         <Text style={styles.title}>{currentStepData.title}</Text>
         <Text style={styles.description}>{currentStepData.description}</Text>
+
+        {/* StudyBuddy highlight */}
+        {currentStepData.highlight && (
+          <View style={styles.highlightContainer}>
+            <Text style={styles.highlightText}>{currentStepData.highlight}</Text>
+          </View>
+        )}
 
         {/* Permission status */}
         {currentStepData.isPermission && permissionsGranted && (
@@ -245,6 +253,21 @@ const styles = StyleSheet.create({
     color: Colors.success,
     fontSize: 16,
     fontWeight: '600',
+  },
+  highlightContainer: {
+    marginTop: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: Colors.success + '15',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.success + '40',
+  },
+  highlightText: {
+    color: Colors.success,
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   dotsContainer: {
     flexDirection: 'row',

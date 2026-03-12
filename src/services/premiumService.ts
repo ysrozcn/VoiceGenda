@@ -21,12 +21,14 @@ export const FREE_LIMITS = {
   summaries: 1,
   mindMaps: 1,
   quizQuestions: 5,
+  studyBuddySessions: 1,
 };
 
 export const PREMIUM_LIMITS = {
   summaries: 100,
   mindMaps: 100,
   quizQuestions: 100,
+  studyBuddySessions: 0, // Sınırsız (kontrol edilmeyecek)
 };
 
 const getYearMonth = () => {
@@ -38,6 +40,7 @@ export interface MonthlyUsage {
   summaries: number;
   mindMaps: number;
   quizzes: number;
+  studyBuddySessions: number;
 }
 
 /**
@@ -252,7 +255,7 @@ export async function setUserStudyBuddyPremium(
  */
 export async function getMonthlyUsage(userId: string): Promise<MonthlyUsage> {
   try {
-    if (!userId) return { summaries: 0, mindMaps: 0, quizzes: 0 };
+    if (!userId) return { summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 };
     const yearMonth = getYearMonth();
     const usageRef = doc(db, 'users', userId, 'usage', yearMonth);
     const snapshot = await getDoc(usageRef);
@@ -261,10 +264,11 @@ export async function getMonthlyUsage(userId: string): Promise<MonthlyUsage> {
       summaries: data?.summaries ?? 0,
       mindMaps: data?.mindMaps ?? 0,
       quizzes: data?.quizzes ?? 0,
+      studyBuddySessions: data?.studyBuddySessions ?? 0,
     };
   } catch (error) {
     console.error('[Premium] getMonthlyUsage hatası:', error);
-    return { summaries: 0, mindMaps: 0, quizzes: 0 };
+    return { summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 };
   }
 }
 
@@ -273,7 +277,7 @@ export async function getMonthlyUsage(userId: string): Promise<MonthlyUsage> {
  */
 export async function incrementUsage(
   userId: string,
-  type: 'summaries' | 'mindMaps' | 'quizzes',
+  type: 'summaries' | 'mindMaps' | 'quizzes' | 'studyBuddySessions',
   count: number = 1
 ): Promise<void> {
   try {
@@ -281,7 +285,7 @@ export async function incrementUsage(
     const yearMonth = getYearMonth();
     const usageRef = doc(db, 'users', userId, 'usage', yearMonth);
     const snapshot = await getDoc(usageRef);
-    const current = snapshot.data() || { summaries: 0, mindMaps: 0, quizzes: 0 };
+    const current = snapshot.data() || { summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 };
     const newValue = (current[type] ?? 0) + count;
     await setDoc(usageRef, {
       ...current,
@@ -351,4 +355,56 @@ export async function canUseFeature(
     };
   }
   return { allowed: true, current, limit };
+}
+
+/**
+ * StudyBuddy özelliği kullanılabilir mi kontrol et
+ * Free kullanıcılar: ayda 1 oturum
+ * StudyBuddy Premium: sınırsız
+ */
+export async function canUseStudyBuddy(
+  userId: string
+): Promise<{ allowed: boolean; current: number; limit: number; message?: string }> {
+  try {
+    if (!userId) {
+      return {
+        allowed: false,
+        current: 0,
+        limit: 0,
+        message: 'Giriş yapmanız gerekiyor.',
+      };
+    }
+
+    const isStudyBuddyPremium = await getUserStudyBuddyStatus(userId);
+    if (isStudyBuddyPremium) {
+      return { allowed: true, current: 0, limit: -1 }; // Sınırsız
+    }
+
+    // Free kullanıcı için ay bazlı kontrol
+    const usage = await getMonthlyUsage(userId);
+    const studyBuddyUsage = usage.studyBuddySessions || 0;
+
+    if (studyBuddyUsage >= FREE_LIMITS.studyBuddySessions) {
+      return {
+        allowed: false,
+        current: studyBuddyUsage,
+        limit: FREE_LIMITS.studyBuddySessions,
+        message: 'Ücretsiz planda ayda 1 StudyBuddy oturumu kullanabilirsiniz. Premium\'a geçin!',
+      };
+    }
+
+    return { 
+      allowed: true, 
+      current: studyBuddyUsage, 
+      limit: FREE_LIMITS.studyBuddySessions 
+    };
+  } catch (error) {
+    console.error('[Premium] canUseStudyBuddy hatası:', error);
+    return {
+      allowed: false,
+      current: 0,
+      limit: 0,
+      message: 'Bir hata oluştu. Lütfen tekrar deneyin.',
+    };
+  }
 }

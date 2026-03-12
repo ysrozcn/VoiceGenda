@@ -27,6 +27,7 @@ const generateId = (): string => {
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { usePremium } from '../context/PremiumContext';
 import { uploadRecording } from '../services/storageService';
 import { formatDuration } from '../utils/dateUtils';
 import { MAX_RECORDING_DURATION_SEC, getAudioDuration } from '../utils/audioUtils';
@@ -39,6 +40,7 @@ const RecordScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { user } = useAuth();
+  const { isPremium } = usePremium();
   const { state, addNote } = useApp();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
@@ -283,8 +285,7 @@ const RecordScreen: React.FC = () => {
       const noteId = generateId();
       let finalAudioUri = audioUri;
 
-      // Giriş yapmış kullanıcı için Storage'a yükle
-      if (user?.uid) {
+      if (user?.uid && isPremium) {
         try {
           finalAudioUri = await uploadRecording(
             audioUri,
@@ -292,8 +293,10 @@ const RecordScreen: React.FC = () => {
             user.email ?? undefined,
             user.uid
           );
+          console.log('Ses kaydı Storage\'a yüklendi:', finalAudioUri);
         } catch (uploadErr) {
-          console.warn('Storage yükleme hatası, local URI kullanılıyor:', uploadErr);
+          console.error('Storage yükleme hatası:', uploadErr);
+          console.warn('Local URI kullanılıyor:', audioUri);
         }
       }
 

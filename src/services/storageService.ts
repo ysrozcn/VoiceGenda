@@ -2,7 +2,7 @@
  * Firebase Storage servisi - dosya yükleme, email ile path
  * Bucket: voicegenda.firebasestorage.app
  */
-import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { app } from './firebaseConfig';
 import * as FileSystem from 'expo-file-system/legacy';
 
@@ -28,16 +28,10 @@ const getBasePath = (userEmail: string | null | undefined, userId: string): stri
   return `users/${emailPart}_${userId}/`;
 };
 
-const readFileAsBytes = async (localUri: string): Promise<Uint8Array> => {
-  const base64 = await FileSystem.readAsStringAsync(localUri, {
+const readFileAsBase64 = async (localUri: string): Promise<string> => {
+  return FileSystem.readAsStringAsync(localUri, {
     encoding: (FileSystem as any).EncodingType?.Base64 || 'base64',
   });
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
 };
 
 /**
@@ -55,8 +49,8 @@ export const uploadRecording = async (
   const ext = localUri.match(/\.([a-zA-Z0-9]+)(?:\?.*)?$/)?.[1] || 'm4a';
   const storageRef = ref(storage, `${basePath}recordings/${noteId}.${ext}`);
 
-  const bytes = await readFileAsBytes(localUri);
-  await uploadBytes(storageRef, bytes, { contentType: `audio/${ext}` });
+  const base64 = await readFileAsBase64(localUri);
+  await uploadString(storageRef, base64, 'base64', { contentType: `audio/${ext}` });
   return getDownloadURL(storageRef);
 };
 
@@ -76,8 +70,8 @@ export const uploadStudyDocument = async (
   const safeName = (fileName || 'document').replace(/[^a-zA-Z0-9.-]/g, '_');
   const storageRef = ref(storage, `${basePath}documents/${docId}_${safeName}`);
 
-  const bytes = await readFileAsBytes(localUri);
-  await uploadBytes(storageRef, bytes, { contentType: 'application/pdf' });
+  const base64 = await readFileAsBase64(localUri);
+  await uploadString(storageRef, base64, 'base64', { contentType: 'application/pdf' });
   return getDownloadURL(storageRef);
 };
 
@@ -96,8 +90,8 @@ export const uploadStudySessionAudio = async (
   const ext = localUri.match(/\.([a-zA-Z0-9]+)(?:\?.*)?$/)?.[1] || 'm4a';
   const storageRef = ref(storage, `${basePath}study_sessions/${sessionId}.${ext}`);
 
-  const bytes = await readFileAsBytes(localUri);
-  await uploadBytes(storageRef, bytes, { contentType: `audio/${ext}` });
+  const base64 = await readFileAsBase64(localUri);
+  await uploadString(storageRef, base64, 'base64', { contentType: `audio/${ext}` });
   return getDownloadURL(storageRef);
 };
 
