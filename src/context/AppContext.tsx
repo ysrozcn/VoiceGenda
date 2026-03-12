@@ -110,8 +110,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const { user } = useAuth();
   const [state, dispatch] = useReducer(appReducer, initialState);
 
-  // Kullanıcı değiştiğinde verileri yükle (hesap bazlı - sadece o hesaba ait veriler)
   useEffect(() => {
+    let cancelled = false;
     const loadData = async () => {
       try {
         if (!user) {
@@ -119,22 +119,34 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           return;
         }
         const userId = user.uid;
+
+        const timeout = <T,>(promise: Promise<T>, ms: number, fallback: T): Promise<T> =>
+          Promise.race([
+            promise,
+            new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+          ]);
+
         const [notes, topics, quizzes] = await Promise.all([
-          loadNotes(userId),
-          loadTopics(userId),
-          loadQuizzes(userId),
+          timeout(loadNotes(userId), 5000, []),
+          timeout(loadTopics(userId), 5000, []),
+          timeout(loadQuizzes(userId), 5000, []),
         ]);
-        dispatch({ type: 'LOAD_DATA', payload: { notes, topics, quizzes } });
-        // Mevcut not ID'lerini Firestore'a sync et
-        if (notes.length > 0) {
-          syncUserNoteIds(userId, notes.map((n) => n.id)).catch(() => {});
+
+        if (!cancelled) {
+          dispatch({ type: 'LOAD_DATA', payload: { notes, topics, quizzes } });
+          if (notes.length > 0) {
+            syncUserNoteIds(userId, notes.map((n) => n.id)).catch(() => {});
+          }
         }
       } catch (error) {
         console.error('Veriler yüklenirken hata:', error);
-        dispatch({ type: 'SET_LOADING', payload: false });
+        if (!cancelled) {
+          dispatch({ type: 'LOAD_DATA', payload: { notes: [], topics: [], quizzes: [] } });
+        }
       }
     };
     loadData();
+    return () => { cancelled = true; };
   }, [user?.uid]);
 
   const userId = user?.uid;

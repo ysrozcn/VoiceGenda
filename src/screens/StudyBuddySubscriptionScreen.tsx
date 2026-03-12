@@ -16,7 +16,7 @@ import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
-import { setUserStudyBuddyPremium, getUserStudyBuddyStatus } from '../services/premiumService';
+import { setUserStudyBuddyPremium, getUserStudyBuddyStatus, getExpiresAtFromProductId } from '../services/premiumService';
 import { iapService } from '../services/iapService';
 
 interface SubscriptionProduct {
@@ -101,7 +101,8 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
         setPurchasing(null);
         if (user?.uid && isStudyBuddyProduct(result.productId)) {
           try {
-            await setUserStudyBuddyPremium(user.uid);
+            const expiresAt = getExpiresAtFromProductId(result.productId);
+            await setUserStudyBuddyPremium(user.uid, expiresAt);
             await refreshPremium();
           } catch (err) {
             console.error('[IAP] StudyBuddy Firestore kaydı hatası:', err);
@@ -177,9 +178,9 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
         return;
       }
       const purchases = await iapService.restorePurchases();
-      const hasStudyBuddy = Array.isArray(purchases) && purchases.some((p: any) => isStudyBuddyProduct(p.productId));
-      if (hasStudyBuddy && user?.uid) {
-        await setUserStudyBuddyPremium(user.uid);
+      const sbPurchase = Array.isArray(purchases) ? purchases.find((p: any) => isStudyBuddyProduct(p.productId)) : null;
+      if (sbPurchase && user?.uid) {
+        await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
         await refreshPremium();
         Alert.alert(t('common.success'), t('subscription.restoreSuccess'), [
           { text: t('common.ok'), onPress: () => navigation.goBack() },

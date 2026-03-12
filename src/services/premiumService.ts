@@ -124,6 +124,23 @@ export async function getUserPremiumStatus(
 }
 
 /**
+ * productId'den süre sonu tarihini hesapla
+ * monthly -> +1 ay, yearly -> +1 yıl
+ */
+export function getExpiresAtFromProductId(productId: string): Date {
+  const now = new Date();
+  const isYearly =
+    productId.toLowerCase().includes('yearly') ||
+    productId.toLowerCase().includes('year');
+  if (isYearly) {
+    now.setFullYear(now.getFullYear() + 1);
+  } else {
+    now.setMonth(now.getMonth() + 1);
+  }
+  return now;
+}
+
+/**
  * Kullanıcıyı premium yap (satın alma sonrası)
  */
 export async function setUserPremium(
@@ -191,9 +208,8 @@ export async function getUserStudyBuddyStatus(
             return true;
           }
         }
-      } catch (queryError) {
+      } catch {
         // Email sorgusu izin hatası verebilir; sessizce atla
-        console.warn('[Premium] getUserStudyBuddyStatus email fallback:', queryError);
       }
     }
     return false;

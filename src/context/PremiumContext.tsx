@@ -49,10 +49,17 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
     try {
       setLoading(true);
+
+      const timeout = <T,>(promise: Promise<T>, ms: number, fallback: T): Promise<T> =>
+        Promise.race([
+          promise,
+          new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+        ]);
+
       const [premium, studyBuddyPremium, monthlyUsage] = await Promise.all([
-        getUserPremiumStatus(user.uid, user.email),
-        getUserStudyBuddyStatus(user.uid, user.email),
-        getMonthlyUsage(user.uid),
+        timeout(getUserPremiumStatus(user.uid, user.email), 5000, false),
+        timeout(getUserStudyBuddyStatus(user.uid, user.email), 5000, false),
+        timeout(getMonthlyUsage(user.uid), 5000, { summaries: 0, mindMaps: 0, quizzes: 0 }),
       ]);
       setIsPremium(premium);
       setIsStudyBuddyPremium(studyBuddyPremium);

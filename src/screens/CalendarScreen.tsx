@@ -30,8 +30,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { usePremium } from '../context/PremiumContext';
 import { formatTime, formatDuration } from '../utils/dateUtils';
+import { loadStudyDocuments, loadStudySessions } from '../utils/studyStorage';
 import { RootStackParamList } from '../navigation/types';
+import { StudyDocument, StudySession } from '../types';
+
+type CalendarItem =
+  | { type: 'note'; data: any }
+  | { type: 'studyDocument'; data: StudyDocument }
+  | { type: 'studySession'; data: StudySession };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -39,6 +48,8 @@ const CalendarScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
   const { state, getTopicById } = useApp();
+  const { user } = useAuth();
+  const { isStudyBuddyPremium } = usePremium();
   const dateLocale = i18n.language === 'en' ? enUS : tr;
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -51,6 +62,30 @@ const CalendarScreen: React.FC = () => {
   
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [studyDocuments, setStudyDocuments] = useState<StudyDocument[]>([]);
+  const [studySessions, setStudySessions] = useState<StudySession[]>([]);
+
+  useEffect(() => {
+    const load = async () => {
+      if (!user?.uid || !isStudyBuddyPremium) {
+        setStudyDocuments([]);
+        setStudySessions([]);
+        return;
+      }
+      try {
+        const [docs, sess] = await Promise.all([
+          loadStudyDocuments(user.uid),
+          loadStudySessions(user.uid),
+        ]);
+        setStudyDocuments(docs);
+        setStudySessions(sess);
+      } catch {
+        setStudyDocuments([]);
+        setStudySessions([]);
+      }
+    };
+    load();
+  }, [user?.uid, isStudyBuddyPremium]);
 
   const SCREEN_HEIGHT = Dimensions.get('window').height;
   const COLLAPSED_OFFSET = SCREEN_HEIGHT * 0.62; // Panel kapalıyken daha aşağıda
@@ -76,13 +111,26 @@ const CalendarScreen: React.FC = () => {
     }
   }, [selectedDate]);
 
-  // Seçilen güne ait notları getir
-  const selectedDayNotes = useMemo(() => {
+  // Seçilen güne ait notları + StudyBuddy doküman ve oturumlarını getir
+  const selectedDayItems = useMemo((): CalendarItem[] => {
     if (!selectedDate) return [];
-    return state.notes.filter((note) =>
-      isSameDay(new Date(note.createdAt), selectedDate)
-    );
-  }, [selectedDate, state.notes]);
+    const notes = state.notes
+      .filter((note) => isSameDay(new Date(note.createdAt), selectedDate))
+      .map((n) => ({ type: 'note' as const, data: n }));
+    const docs = studyDocuments
+      .filter((d) => isSameDay(new Date(d.createdAt), selectedDate))
+      .map((d) => ({ type: 'studyDocument' as const, data: d }));
+    const sess = studySessions
+      .filter((s) => isSameDay(new Date(s.createdAt), selectedDate))
+      .map((s) => ({ type: 'studySession' as const, data: s }));
+    const combined = [...notes, ...docs, ...sess];
+    combined.sort((a, b) => {
+      const aDate = new Date(a.data.createdAt).getTime();
+      const bDate = new Date(b.data.createdAt).getTime();
+      return bDate - aDate;
+    });
+    return combined;
+  }, [selectedDate, state.notes, studyDocuments, studySessions]);
 
   // Takvim günlerini oluştur - Düzeltilmiş versiyon
   const calendarDays = useMemo(() => {
@@ -121,15 +169,23 @@ const CalendarScreen: React.FC = () => {
     return [...prevMonthDays, ...daysInMonth, ...nextMonthDays];
   }, [currentMonth]);
 
-  // Günlere göre not sayısını hesapla
+  // Günlere göre not + StudyBuddy sayısını hesapla
   const notesCountByDay = useMemo(() => {
     const counts: { [key: string]: number } = {};
     state.notes.forEach((note) => {
       const dateKey = format(new Date(note.createdAt), 'yyyy-MM-dd');
       counts[dateKey] = (counts[dateKey] || 0) + 1;
     });
+    studyDocuments.forEach((d) => {
+      const dateKey = format(new Date(d.createdAt), 'yyyy-MM-dd');
+      counts[dateKey] = (counts[dateKey] || 0) + 1;
+    });
+    studySessions.forEach((s) => {
+      const dateKey = format(new Date(s.createdAt), 'yyyy-MM-dd');
+      counts[dateKey] = (counts[dateKey] || 0) + 1;
+    });
     return counts;
-  }, [state.notes]);
+  }, [state.notes, studyDocuments, studySessions]);
 
   const goToPreviousMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
   const goToNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
@@ -191,38 +247,88 @@ const CalendarScreen: React.FC = () => {
     );
   };
 
-  const renderNote = ({ item }: { item: any }) => {
-    const topic = getTopicById(item.topicId);
-
+  const renderCalendarItem = ({ item }: { item: CalendarItem }) => {
+    if (item.type === 'note') {
+      const note = item.data;
+      const topic = getTopicById(note.topicId);
+      return (
+        <TouchableOpacity
+          style={[styles.noteCard, isTablet && styles.noteCardTablet]}
+          onPress={() => navigation.navigate('NoteDetail', { noteId: note.id })}
+          activeOpacity={0.7}
+        >
+          <View style={styles.noteHeader}>
+            <View style={[styles.topicBadge, { backgroundColor: topic?.color + '30' }]}>
+              <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{topic?.icon}</Text>
+              <Text style={[styles.topicName, { color: topic?.color }, isTablet && styles.topicNameTablet]}>{topic?.name}</Text>
+            </View>
+            <Text style={[styles.noteTime, isTablet && styles.noteTimeTablet]}>{formatTime(new Date(note.createdAt))}</Text>
+          </View>
+          <Text style={[styles.noteTitle, isTablet && styles.noteTitleTablet]} numberOfLines={2}>
+            {note.title}
+          </Text>
+          <View style={styles.noteFooter}>
+            <View style={styles.durationRow}>
+              <Ionicons name="mic" size={isTablet ? 16 : 14} color={Colors.textSecondary} />
+              <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>{formatDuration(note.duration)}</Text>
+            </View>
+            {note.summary && (
+              <View style={styles.summaryBadgeContainer}>
+                <Ionicons name="sparkles" size={isTablet ? 14 : 12} color={Colors.accent} />
+                <Text style={[styles.summaryBadge, isTablet && styles.summaryBadgeTablet]}>{t('topicNotes.summary')}</Text>
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
+      );
+    }
+    if (item.type === 'studyDocument') {
+      const doc = item.data;
+      return (
+        <TouchableOpacity
+          style={[styles.noteCard, styles.studyBuddyCard, isTablet && styles.noteCardTablet]}
+          onPress={() => navigation.navigate('StudyBuddyRecord', { documentId: doc.id })}
+          activeOpacity={0.7}
+        >
+          <View style={styles.noteHeader}>
+            <View style={[styles.topicBadge, { backgroundColor: Colors.accent + '30' }]}>
+              <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>📄</Text>
+              <Text style={[styles.topicName, { color: Colors.accent }, isTablet && styles.topicNameTablet]}>{t('studyBuddy.title')}</Text>
+            </View>
+            <Text style={[styles.noteTime, isTablet && styles.noteTimeTablet]}>{formatTime(new Date(doc.createdAt))}</Text>
+          </View>
+          <Text style={[styles.noteTitle, isTablet && styles.noteTitleTablet]} numberOfLines={2}>
+            {doc.title}
+          </Text>
+          <View style={styles.noteFooter}>
+            <Ionicons name="document-text" size={isTablet ? 16 : 14} color={Colors.textSecondary} />
+            <Text style={[styles.durationText, isTablet && styles.durationTextTablet, { marginLeft: 6 }]}>{t('studyBuddy.documents')}</Text>
+          </View>
+        </TouchableOpacity>
+      );
+    }
+    const session = item.data;
     return (
       <TouchableOpacity
-        style={[styles.noteCard, isTablet && styles.noteCardTablet]}
-        onPress={() => navigation.navigate('NoteDetail', { noteId: item.id })}
+        style={[styles.noteCard, styles.studyBuddyCard, isTablet && styles.noteCardTablet]}
+        onPress={() => navigation.navigate('StudyBuddyAnalysis', { sessionId: session.id })}
         activeOpacity={0.7}
       >
         <View style={styles.noteHeader}>
-          <View style={[styles.topicBadge, { backgroundColor: topic?.color + '30' }]}>
-            <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{topic?.icon}</Text>
-            <Text style={[styles.topicName, { color: topic?.color }, isTablet && styles.topicNameTablet]}>{topic?.name}</Text>
+          <View style={[styles.topicBadge, { backgroundColor: Colors.accent + '30' }]}>
+            <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>🎤</Text>
+            <Text style={[styles.topicName, { color: Colors.accent }, isTablet && styles.topicNameTablet]}>{t('studyBuddy.title')}</Text>
           </View>
-          <Text style={[styles.noteTime, isTablet && styles.noteTimeTablet]}>{formatTime(new Date(item.createdAt))}</Text>
+          <Text style={[styles.noteTime, isTablet && styles.noteTimeTablet]}>{formatTime(new Date(session.createdAt))}</Text>
         </View>
-
         <Text style={[styles.noteTitle, isTablet && styles.noteTitleTablet]} numberOfLines={2}>
-          {item.title}
+          {session.documentTitle}
         </Text>
-
         <View style={styles.noteFooter}>
           <View style={styles.durationRow}>
             <Ionicons name="mic" size={isTablet ? 16 : 14} color={Colors.textSecondary} />
-            <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>{formatDuration(item.duration)}</Text>
+            <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>{formatDuration(session.duration)}</Text>
           </View>
-          {item.summary && (
-            <View style={styles.summaryBadgeContainer}>
-              <Ionicons name="sparkles" size={isTablet ? 14 : 12} color={Colors.accent} />
-              <Text style={[styles.summaryBadge, isTablet && styles.summaryBadgeTablet]}>{t('topicNotes.summary')}</Text>
-            </View>
-          )}
         </View>
       </TouchableOpacity>
     );
@@ -319,7 +425,7 @@ const CalendarScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           </View>
-          {selectedDayNotes.length === 0 ? (
+          {selectedDayItems.length === 0 ? (
             <View style={styles.emptyNotes}>
               <View style={styles.emptyNotesIconContainer}>
                 <Ionicons name="mail-open-outline" size={isTablet ? 56 : 48} color={Colors.textMuted} />
@@ -328,9 +434,9 @@ const CalendarScreen: React.FC = () => {
             </View>
           ) : (
             <FlatList
-              data={selectedDayNotes}
-              renderItem={renderNote}
-              keyExtractor={(item) => item.id}
+              data={selectedDayItems}
+              renderItem={renderCalendarItem}
+              keyExtractor={(item) => `${item.type}-${item.data.id}`}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.notesList}
             />
@@ -596,6 +702,10 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  studyBuddyCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.accent,
   },
   noteCardTablet: {
     padding: 20,

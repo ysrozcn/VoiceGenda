@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  FlatList,
   Alert,
   ActivityIndicator,
   useWindowDimensions,
   ScrollView,
+  Animated,
+  Easing,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,11 +20,12 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
-import { loadStudyDocuments, saveStudyDocuments } from '../utils/studyStorage';
+import { loadStudyDocuments, loadStudySessions, saveStudyDocuments } from '../utils/studyStorage';
 import { extractTextFromPdf, isPdfExtractAvailable } from '../services/pdfService';
 import { uploadStudyDocument } from '../services/storageService';
 import { RootStackParamList } from '../navigation/types';
-import { StudyDocument } from '../types';
+import { StudyDocument, StudySession } from '../types';
+import { formatDuration } from '../utils/dateUtils';
 
 const generateId = (): string =>
   `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
@@ -39,21 +41,74 @@ const StudyBuddyScreen: React.FC = () => {
   const isTablet = width >= 768;
 
   const [documents, setDocuments] = useState<StudyDocument[]>([]);
+  const [sessions, setSessions] = useState<StudySession[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const fabScale = useRef(new Animated.Value(1)).current;
+  const emptyBounce = useRef(new Animated.Value(0)).current;
 
-  const loadDocuments = useCallback(async () => {
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(fabScale, {
+          toValue: 1.08,
+          duration: 1200,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(fabScale, {
+          toValue: 1,
+          duration: 1200,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    anim.start();
+    return () => anim.stop();
+  }, []);
+
+  useEffect(() => {
+    if (documents.length === 0 && sessions.length === 0 && !loading) {
+      const anim = Animated.loop(
+        Animated.sequence([
+          Animated.timing(emptyBounce, {
+            toValue: 1,
+            duration: 1500,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(emptyBounce, {
+            toValue: 0,
+            duration: 1500,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      anim.start();
+      return () => anim.stop();
+    }
+  }, [documents.length, sessions.length, loading]);
+
+  const loadData = useCallback(async () => {
     if (!user?.uid) {
       setDocuments([]);
+      setSessions([]);
       setLoading(false);
       return;
     }
     try {
-      const docs = await loadStudyDocuments(user.uid);
+      const [docs, sess] = await Promise.all([
+        loadStudyDocuments(user.uid),
+        loadStudySessions(user.uid),
+      ]);
       setDocuments(docs);
+      setSessions(sess);
     } catch (error) {
-      console.error('Study documents yüklenirken hata:', error);
+      console.error('Study data yüklenirken hata:', error);
       setDocuments([]);
+      setSessions([]);
     } finally {
       setLoading(false);
     }
@@ -61,8 +116,8 @@ const StudyBuddyScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      loadDocuments();
-    }, [loadDocuments])
+      loadData();
+    }, [loadData])
   );
 
   const handleAddDocument = async () => {
@@ -102,18 +157,12 @@ const StudyBuddyScreen: React.FC = () => {
       }
 
       const docId = generateId();
-      const newDoc: StudyDocument = {
-        id: docId,
-        title: asset.name.replace(/\.pdf$/i, ''),
-        fileUri: newUri,
-        extractedText,
-        createdAt: new Date(),
-      };
+      let storageUrl: string | undefined;
 
-      // Storage'a yedekle (email ile path)
+      // Firebase Storage'a yükle (premium - kalıcı depolama)
       if (user?.uid) {
         try {
-          await uploadStudyDocument(
+          storageUrl = await uploadStudyDocument(
             newUri,
             docId,
             asset.name,
@@ -121,9 +170,24 @@ const StudyBuddyScreen: React.FC = () => {
             user.uid
           );
         } catch (uploadErr) {
-          console.warn('PDF Storage yükleme hatası:', uploadErr);
+          console.error('PDF Storage yükleme hatası:', uploadErr);
+          Alert.alert(
+            t('common.error'),
+            t('studyBuddy.pdfUploadError') || 'PDF yüklenirken bir hata oluştu.'
+          );
+          setUploading(false);
+          return;
         }
       }
+
+      const newDoc: StudyDocument = {
+        id: docId,
+        title: asset.name.replace(/\.pdf$/i, ''),
+        fileUri: newUri,
+        storageUrl,
+        extractedText,
+        createdAt: new Date(),
+      };
 
       const updated = [newDoc, ...documents];
       setDocuments(updated);
@@ -168,14 +232,18 @@ const StudyBuddyScreen: React.FC = () => {
     );
   };
 
+  const handleSessionPress = (session: StudySession) => {
+    navigation.navigate('StudyBuddyAnalysis', { sessionId: session.id });
+  };
+
   const renderDocument = ({ item }: { item: StudyDocument }) => (
     <TouchableOpacity
-      style={[styles.docCard, isTablet && styles.docCardTablet]}
+      style={[styles.docCard, isTablet && styles.docCardTablet, styles.docCardHover]}
       onPress={() => handleDocumentPress(item)}
       onLongPress={() => handleDeleteDocument(item)}
-      activeOpacity={0.7}
+      activeOpacity={0.8}
     >
-      <View style={styles.docIconContainer}>
+      <View style={[styles.docIconContainer, styles.docIconGlow]}>
         <Ionicons name="document-text" size={32} color={Colors.accent} />
       </View>
       <View style={styles.docInfo}>
@@ -204,19 +272,26 @@ const StudyBuddyScreen: React.FC = () => {
         style={styles.container}
         contentContainerStyle={[styles.paywallContent, isTablet && styles.paywallContentTablet]}
       >
-        <View style={styles.paywallCard}>
+        <View style={[styles.paywallCard, styles.paywallCardGlow]}>
+          <View style={styles.paywallEmojiRow}>
+            <Text style={styles.paywallEmoji}>📚</Text>
+            <Text style={styles.paywallEmoji}>🎤</Text>
+            <Text style={styles.paywallEmoji}>🤖</Text>
+          </View>
           <View style={styles.paywallIconContainer}>
             <Ionicons name="school" size={64} color={Colors.accent} />
           </View>
           <Text style={[styles.paywallTitle, isTablet && styles.paywallTitleTablet]}>
             {t('studyBuddy.title')}
           </Text>
+          <Text style={styles.paywallTagline}>Akıllı çalışma arkadaşın</Text>
           <Text style={[styles.paywallDesc, isTablet && styles.paywallDescTablet]}>
             {t('studyBuddy.premiumRequiredDesc')}
           </Text>
           <TouchableOpacity
-            style={styles.paywallButton}
+            style={[styles.paywallButton, styles.paywallButtonPulse]}
             onPress={() => navigation.navigate('StudyBuddySubscription')}
+            activeOpacity={0.9}
           >
             <Text style={styles.paywallButtonText}>{t('studyBuddy.goPremium')}</Text>
             <Ionicons name="arrow-forward" size={20} color={Colors.textPrimary} />
@@ -226,25 +301,36 @@ const StudyBuddyScreen: React.FC = () => {
     );
   }
 
+  const emptyTranslateY = emptyBounce.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -8],
+  });
+
   const renderEmpty = () => (
     <View style={styles.emptyContainer}>
-      <Ionicons name="document-text-outline" size={64} color={Colors.textMuted} />
+      <Animated.View style={[styles.emptyEmojiRow, { transform: [{ translateY: emptyTranslateY }] }]}>
+        <Text style={styles.emptyEmoji}>📚</Text>
+        <Text style={styles.emptyEmoji}>🎤</Text>
+        <Text style={styles.emptyEmoji}>✨</Text>
+      </Animated.View>
       <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>
         {t('studyBuddy.noDocuments')}
       </Text>
       <Text style={[styles.emptyDesc, isTablet && styles.emptyDescTablet]}>
         {t('studyBuddy.noDocumentsDesc')}
       </Text>
+      <Text style={styles.emptyHint}>PDF yükle → Ses kaydet → AI analizi al 🚀</Text>
       <TouchableOpacity
-        style={styles.addButton}
+        style={[styles.addButton, styles.addButtonGlow]}
         onPress={handleAddDocument}
         disabled={uploading}
+        activeOpacity={0.85}
       >
         {uploading ? (
           <ActivityIndicator size="small" color={Colors.textPrimary} />
         ) : (
           <>
-            <Ionicons name="add" size={24} color={Colors.textPrimary} />
+            <Ionicons name="add-circle" size={28} color={Colors.textPrimary} />
             <Text style={styles.addButtonText}>{t('studyBuddy.addDocument')}</Text>
           </>
         )}
@@ -263,33 +349,75 @@ const StudyBuddyScreen: React.FC = () => {
             {t('studyBuddy.subtitle')}
           </Text>
         </View>
-        <TouchableOpacity
-          style={[styles.addFab, isTablet && styles.addFabTablet]}
-          onPress={handleAddDocument}
-          disabled={uploading}
-        >
-          {uploading ? (
-            <ActivityIndicator size="small" color={Colors.textPrimary} />
-          ) : (
-            <Ionicons name="add" size={28} color={Colors.textPrimary} />
-          )}
-        </TouchableOpacity>
+        <Animated.View style={{ transform: [{ scale: fabScale }] }}>
+          <TouchableOpacity
+            style={[styles.addFab, isTablet && styles.addFabTablet, styles.addFabGlow]}
+            onPress={handleAddDocument}
+            disabled={uploading}
+            activeOpacity={0.9}
+          >
+            {uploading ? (
+              <ActivityIndicator size="small" color={Colors.textPrimary} />
+            ) : (
+              <Ionicons name="add" size={28} color={Colors.textPrimary} />
+            )}
+          </TouchableOpacity>
+        </Animated.View>
       </View>
 
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
-      ) : documents.length === 0 ? (
+      ) : documents.length === 0 && sessions.length === 0 ? (
         renderEmpty()
       ) : (
-        <FlatList
-          data={documents}
-          renderItem={renderDocument}
-          keyExtractor={(item) => item.id}
+        <ScrollView
+          style={styles.scroll}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
-        />
+        >
+          {documents.length > 0 && (
+            <>
+              <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet]}>
+                {t('studyBuddy.documents')}
+              </Text>
+              {documents.map((doc) => (
+                <View key={doc.id} style={styles.docCardWrapper}>
+                  {renderDocument({ item: doc })}
+                </View>
+              ))}
+            </>
+          )}
+          {sessions.length > 0 && (
+            <>
+              <Text style={[styles.sectionTitle, isTablet && styles.sectionTitleTablet, styles.sectionTitleMargin]}>
+                {t('studyBuddy.pastSessions')}
+              </Text>
+              {sessions.map((session) => (
+                <TouchableOpacity
+                  key={session.id}
+                  style={[styles.sessionCard, isTablet && styles.sessionCardTablet, styles.sessionCardHover]}
+                  onPress={() => handleSessionPress(session)}
+                  activeOpacity={0.8}
+                >
+                  <View style={[styles.sessionIconContainer, styles.sessionIconGlow]}>
+                    <Ionicons name="mic" size={24} color={Colors.accent} />
+                  </View>
+                  <View style={styles.sessionInfo}>
+                    <Text style={[styles.sessionTitle, isTablet && styles.sessionTitleTablet]} numberOfLines={2}>
+                      {session.documentTitle}
+                    </Text>
+                    <Text style={styles.sessionMeta}>
+                      {new Date(session.createdAt).toLocaleDateString()} • {formatDuration(session.duration)}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={24} color={Colors.textMuted} />
+                </TouchableOpacity>
+              ))}
+            </>
+          )}
+        </ScrollView>
       )}
     </View>
   );
@@ -346,6 +474,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  addFabGlow: {
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 8,
+  },
   addFabTablet: {
     right: 40,
     top: 80,
@@ -357,6 +492,76 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 40,
   },
+  scroll: {
+    flex: 1,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginBottom: 12,
+    marginTop: 8,
+  },
+  sectionTitleTablet: {
+    fontSize: 20,
+  },
+  sectionTitleMargin: {
+    marginTop: 24,
+  },
+  docCardWrapper: {
+    marginBottom: 12,
+  },
+  sessionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  sessionCardTablet: {
+    padding: 20,
+    marginBottom: 16,
+    borderRadius: 20,
+  },
+  sessionCardHover: {
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.accentSecondary + '60',
+  },
+  sessionIconGlow: {
+    shadowColor: Colors.accentSecondary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  sessionIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: Colors.accent + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  sessionInfo: {
+    flex: 1,
+  },
+  sessionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  sessionTitleTablet: {
+    fontSize: 18,
+  },
+  sessionMeta: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 4,
+  },
   docCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -366,6 +571,17 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  docCardHover: {
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.accent + '60',
+  },
+  docIconGlow: {
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
   },
   docCardTablet: {
     padding: 20,
@@ -403,6 +619,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 40,
   },
+  emptyEmojiRow: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 20,
+  },
+  emptyEmoji: {
+    fontSize: 48,
+  },
+  emptyHint: {
+    fontSize: 13,
+    color: Colors.accent,
+    marginTop: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   emptyTitle: {
     fontSize: 20,
     fontWeight: '600',
@@ -426,11 +657,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.primary,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 16,
-    marginTop: 24,
-    gap: 8,
+    paddingVertical: 16,
+    paddingHorizontal: 28,
+    borderRadius: 20,
+    marginTop: 28,
+    gap: 10,
+  },
+  addButtonGlow: {
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 8,
   },
   addButtonText: {
     fontSize: 16,
@@ -460,6 +698,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 2,
     borderColor: Colors.accent + '40',
+  },
+  paywallCardGlow: {
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  paywallEmojiRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  paywallEmoji: {
+    fontSize: 36,
+  },
+  paywallTagline: {
+    fontSize: 16,
+    color: Colors.accent,
+    fontWeight: '600',
+    marginBottom: 12,
   },
   paywallIconContainer: {
     marginBottom: 20,
@@ -492,6 +751,13 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     marginTop: 24,
     gap: 8,
+  },
+  paywallButtonPulse: {
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 8,
   },
   paywallButtonText: {
     fontSize: 17,

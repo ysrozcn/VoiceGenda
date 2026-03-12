@@ -87,6 +87,7 @@ export interface StudyDocument {
   id: string;
   title: string;
   fileUri: string;
+  storageUrl?: string; // Firebase Storage URL - premium için kalıcı depolama
   extractedText: string;
   createdAt: Date;
 }

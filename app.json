@@ -3,7 +3,7 @@
     "name": "VoiceGenda",
     "slug": "voicegenda",
     "scheme": "voicegenda",
-    "version": "1.0.6",
+    "version": "1.0.9",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -16,7 +16,7 @@
       "googleServicesFile": "./GoogleService-Info.plist",
       "supportsTablet": true,
       "bundleIdentifier": "com.voicebook.app",
-      "buildNumber": "6",
+      "buildNumber": "9",
       "icon": "./assets/icon.png",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Ses kaydı yapabilmek için mikrofon erişimi gereklidir.",
@@ -47,6 +47,14 @@
       "package": "com.voicebook.app"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1a1a2e",
+          "image": "./assets/icon.png",
+          "imageWidth": 120
+        }
+      ],
       [
         "expo-av",
         {

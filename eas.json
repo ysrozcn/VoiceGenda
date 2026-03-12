@@ -29,7 +29,7 @@
       },
       "android": {
         "buildType": "apk"
-      }
+      },
     }
   },
   "submit": {

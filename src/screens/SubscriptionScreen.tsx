@@ -16,7 +16,7 @@ import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
-import { setUserPremium, setUserStudyBuddyPremium, getUserPremiumStatus } from '../services/premiumService';
+import { setUserPremium, setUserStudyBuddyPremium, getUserPremiumStatus, getExpiresAtFromProductId } from '../services/premiumService';
 
 // SubscriptionProduct type'ı (IAP servisinden bağımsız)
 export interface SubscriptionProduct {
@@ -286,10 +286,11 @@ const SubscriptionScreen: React.FC = () => {
     const productId = result?.productId ?? '';
     if (user?.uid) {
       try {
+        const expiresAt = getExpiresAtFromProductId(productId);
         if (isStudyBuddyProduct(productId)) {
-          await setUserStudyBuddyPremium(user.uid);
+          await setUserStudyBuddyPremium(user.uid, expiresAt);
         } else {
-          await setUserPremium(user.uid);
+          await setUserPremium(user.uid, expiresAt);
         }
         await refreshPremium();
       } catch (err) {
@@ -345,10 +346,10 @@ const SubscriptionScreen: React.FC = () => {
       if (service) {
         const purchases = await service.restorePurchases();
         if (Array.isArray(purchases) && purchases.length > 0) {
-          const hasStudyBuddy = purchases.some((p: any) => isStudyBuddyProduct(p.productId));
-          const hasNormal = purchases.some((p: any) => !isStudyBuddyProduct(p.productId));
-          if (hasStudyBuddy) await setUserStudyBuddyPremium(user.uid);
-          if (hasNormal) await setUserPremium(user.uid);
+          const sbPurchase = purchases.find((p: any) => isStudyBuddyProduct(p.productId));
+          const normalPurchase = purchases.find((p: any) => !isStudyBuddyProduct(p.productId));
+          if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
+          if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(normalPurchase.productId));
           await refreshPremium();
           Alert.alert(t('common.success'), t('subscription.restoreSuccessMessage'));
           return;
@@ -394,10 +395,10 @@ const SubscriptionScreen: React.FC = () => {
       // Cihazda abonelik varsa hesaba bağla (normal + StudyBuddy)
       if (hasSubscription && user?.uid) {
         try {
-          const hasStudyBuddy = purchases.some((p: any) => isStudyBuddyProduct(p.productId));
-          const hasNormal = purchases.some((p: any) => !isStudyBuddyProduct(p.productId));
-          if (hasStudyBuddy) await setUserStudyBuddyPremium(user.uid);
-          if (hasNormal) await setUserPremium(user.uid);
+          const sbPurchase = purchases.find((p: any) => isStudyBuddyProduct(p.productId));
+          const normalPurchase = purchases.find((p: any) => !isStudyBuddyProduct(p.productId));
+          if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
+          if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(normalPurchase.productId));
           await refreshPremium();
         } catch (err) {
           console.error('[IAP] Restore Firestore kaydı hatası:', err);

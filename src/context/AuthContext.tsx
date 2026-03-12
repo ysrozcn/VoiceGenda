@@ -70,9 +70,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Auth state listener - giriş yapınca Firestore'a email sync
   useEffect(() => {
+    let resolved = false;
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      resolved = true;
       setUser(firebaseUser);
       setLoading(false);
       if (firebaseUser?.uid) {
@@ -80,7 +82,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     });
 
-    return unsubscribe;
+    const fallbackTimer = setTimeout(() => {
+      if (!resolved) {
+        console.warn('onAuthStateChanged timed out, proceeding without auth');
+        setLoading(false);
+      }
+    }, 5000);
+
+    return () => {
+      clearTimeout(fallbackTimer);
+      unsubscribe();
+    };
   }, []);
 
   // Email/Password ile giriş

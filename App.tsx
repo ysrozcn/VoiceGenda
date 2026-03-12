@@ -1,5 +1,9 @@
+import * as SplashScreen from 'expo-splash-screen';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 import './src/i18n';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, Text } from 'react-native';
@@ -10,8 +14,11 @@ import { PremiumProvider } from './src/context/PremiumContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import LoadingScreen from './src/components/LoadingScreen';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { isOnboardingComplete } from './src/utils/storage';
 import { Colors } from './src/constants/colors';
+
+const LOADING_TIMEOUT_MS = 6000;
 
 const AppContent: React.FC = () => {
   const { t } = useTranslation();
@@ -19,30 +26,32 @@ const AppContent: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
 
   useEffect(() => {
-    checkOnboarding().catch((err) => {
-      console.error('Onboarding check error:', err);
-      setError('app.startupError');
-    });
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    checkOnboarding().catch(() => setShowOnboarding(false));
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoadingTimedOut(true), LOADING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
   }, []);
 
   const checkOnboarding = async () => {
     try {
       const completed = await isOnboardingComplete();
       setShowOnboarding(!completed);
-    } catch (err) {
-      console.error('Onboarding check failed:', err);
-      // Hata durumunda onboarding gösterme
+    } catch {
       setShowOnboarding(false);
     }
   };
 
-  const handleOnboardingComplete = () => {
-    setShowOnboarding(false);
-  };
+  const handleOnboardingComplete = useCallback(() => setShowOnboarding(false), []);
 
-  // Error state
   if (error) {
     return (
       <View style={styles.errorContainer}>
@@ -52,32 +61,32 @@ const AppContent: React.FC = () => {
     );
   }
 
-  // Loading state
-  if (showOnboarding === null || state.isLoading || authLoading) {
+  const loading = showOnboarding === null || state.isLoading || authLoading;
+  if (loading && !loadingTimedOut) {
     return <LoadingScreen message={t('app.loadingVoiceGenda')} />;
   }
 
-  // Onboarding (sadece giriş yapmamış kullanıcılar için)
-  if (showOnboarding && !user) {
+  if ((showOnboarding ?? false) && !user) {
     return <OnboardingScreen onComplete={handleOnboardingComplete} />;
   }
 
-  // Main app
   return <AppNavigator />;
 };
 
 export default function App() {
   return (
-    <AuthProvider>
-      <LanguageProvider>
-      <AppProvider>
-        <PremiumProvider>
-          <StatusBar style="light" />
-          <AppContent />
-        </PremiumProvider>
-      </AppProvider>
-      </LanguageProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <LanguageProvider>
+          <AppProvider>
+            <PremiumProvider>
+              <StatusBar style="light" />
+              <AppContent />
+            </PremiumProvider>
+          </AppProvider>
+        </LanguageProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
 
