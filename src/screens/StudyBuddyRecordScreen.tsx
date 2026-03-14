@@ -27,7 +27,7 @@ import { RootStackParamList } from '../navigation/types';
 import { RecordingStatus } from '../types';
 import { loadStudyDocuments, loadStudySessions, saveStudySessions } from '../utils/studyStorage';
 import { generateTranscription, analyzeStudyBuddy } from '../services/geminiService';
-import { uploadStudySessionAudio } from '../services/storageService';
+import { uploadStudySessionAudioWithFallback } from '../services/storageService';
 import type { Locale } from '../i18n';
 import i18n from '../i18n';
 
@@ -165,19 +165,13 @@ const StudyBuddyRecordScreen: React.FC = () => {
       const analysis = await analyzeStudyBuddy(document.extractedText, transcription, locale);
 
       const sessionId = generateId();
-      let finalAudioUri = audioUri;
-
-      // Storage'a yükle
-      try {
-        finalAudioUri = await uploadStudySessionAudio(
-          audioUri,
-          sessionId,
-          user.email ?? undefined,
-          user.uid
-        );
-      } catch (uploadErr) {
-        console.warn('Study session ses Storage yükleme hatası:', uploadErr);
-      }
+      // Cloud'a yükle; başarısız olursa local path kullanılır (fallback)
+      const finalAudioUri = await uploadStudySessionAudioWithFallback(
+        audioUri,
+        sessionId,
+        user.email ?? undefined,
+        user.uid
+      );
 
       const session = {
         id: sessionId,

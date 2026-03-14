@@ -23,7 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
 import { loadStudyDocuments, loadStudySessions, saveStudyDocuments } from '../utils/studyStorage';
 import { extractTextFromPdf, isPdfExtractAvailable } from '../services/pdfService';
-import { uploadStudyDocument } from '../services/storageService';
+import { uploadStudyDocumentWithFallback } from '../services/storageService';
 import { RootStackParamList } from '../navigation/types';
 import { StudyDocument, StudySession } from '../types';
 import { formatDuration } from '../utils/dateUtils';
@@ -137,28 +137,16 @@ const StudyBuddyScreen: React.FC = () => {
       }
 
       const docId = generateId();
-      let storageUrl: string | undefined;
-
-      // Firebase Storage'a yükle (premium - kalıcı depolama)
-      if (user?.uid) {
-        try {
-          storageUrl = await uploadStudyDocument(
+      // Cloud'a yükle; başarısız olursa undefined, dosya local'de (fileUri) kalır
+      const storageUrl = user?.uid
+        ? await uploadStudyDocumentWithFallback(
             newUri,
             docId,
             asset.name,
             user.email ?? undefined,
             user.uid
-          );
-        } catch (uploadErr) {
-          console.error('PDF Storage yükleme hatası:', uploadErr);
-          Alert.alert(
-            t('common.error'),
-            t('studyBuddy.pdfUploadError') || 'PDF yüklenirken bir hata oluştu.'
-          );
-          setUploading(false);
-          return;
-        }
-      }
+          )
+        : undefined;
 
       const newDoc: StudyDocument = {
         id: docId,
@@ -216,6 +204,53 @@ const StudyBuddyScreen: React.FC = () => {
     }
 
     navigation.navigate('StudyBuddyRecord', { documentId: doc.id });
+  };
+
+  /** Sadece __DEV__: Minimal PDF oluşturur, Storage'a yükler ve listeye ekler. */
+  const handleAddTestDocument = async () => {
+    if (!user?.uid) return;
+    setUploading(true);
+    try {
+      const docId = generateId();
+      const fileName = 'Test_PDF_Simulator.pdf';
+      // Minimal geçerli PDF (tek sayfa, boş) – base64
+      const minimalPdfBase64 =
+        'JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFIKPj4KZW5kb2JqCjIgMCBvYmoKPDwvVHlwZS9QYWdlcy9LaWRzWzMgMCBSXS9Db3VudCAxPj4KZW5kb2JqCjMgMCBvYmoKPDwvVHlwZS9QYWdlL01lZGlhQm94WzAgMCA2MTIgNzkyXS9QYXJlbnQgMiAwIFIKPj4KZW5kb2JqCnhyZWYKMCA0CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDUyIDAwMDAwIG4gCjAwMDAwMDAxMDEgMDAwMDAgbiAKdHJhaWxlcgo8PC9TaXplIDQvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgoxNzgKJSVFT0YK';
+      const documentDir =
+        (FileSystem as any).documentDirectory || (FileSystem as any).cacheDirectory;
+      if (!documentDir) throw new Error('Document directory bulunamadı');
+      const newUri = documentDir + `study_${docId}_${fileName}`;
+      await FileSystem.writeAsStringAsync(newUri, minimalPdfBase64, {
+        encoding: (FileSystem as any).EncodingType?.Base64 || 'base64',
+      });
+
+      // Cloud'a yükle; başarısız olursa local'de kalır (fallback)
+      const storageUrl = await uploadStudyDocumentWithFallback(
+        newUri,
+        docId,
+        fileName,
+        user.email ?? undefined,
+        user.uid
+      );
+
+      const testDoc: StudyDocument = {
+        id: docId,
+        title: 'Test PDF (Simulator)',
+        fileUri: newUri,
+        storageUrl,
+        extractedText:
+          'Bu test dökümanı simülatörde kullanılır. Kayıt sonrası AI analizi bu metin ve transkript üzerinden çalışır.',
+        createdAt: new Date(),
+      };
+      const updated = [testDoc, ...documents];
+      setDocuments(updated);
+      await saveStudyDocuments(updated, user.uid);
+    } catch (error: any) {
+      console.error('Test döküman ekleme hatası:', error);
+      Alert.alert(t('common.error'), error?.message || 'Test dökümanı eklenemedi.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleDeleteDocument = (doc: StudyDocument) => {
@@ -307,6 +342,25 @@ const StudyBuddyScreen: React.FC = () => {
           </>
         )}
       </TouchableOpacity>
+      {__DEV__ && (
+        <TouchableOpacity
+          style={[styles.addButton, styles.testDocumentButton]}
+          onPress={handleAddTestDocument}
+          disabled={uploading}
+          activeOpacity={0.85}
+        >
+          {uploading ? (
+            <ActivityIndicator size="small" color={Colors.accent} />
+          ) : (
+            <>
+              <Ionicons name="document-text-outline" size={22} color={Colors.accent} />
+              <Text style={styles.testDocumentButtonText}>
+                Test: Örnek döküman ekle (Storage'a yükler)
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+      )}
     </View>
   );
 
@@ -345,18 +399,30 @@ const StudyBuddyScreen: React.FC = () => {
             {t('studyBuddy.subtitle')}
           </Text>
         </View>
-        <TouchableOpacity
-          style={[styles.addFab, isTablet && styles.addFabTablet, styles.addFabGlow]}
-          onPress={handleAddDocument}
-          disabled={uploading}
-          activeOpacity={0.9}
-        >
-          {uploading ? (
-            <ActivityIndicator size="small" color={Colors.textPrimary} />
-          ) : (
-            <Ionicons name="add" size={28} color={Colors.textPrimary} />
+        <View style={[styles.headerActions, isTablet && styles.headerActionsTablet]}>
+          {__DEV__ && (
+            <TouchableOpacity
+              style={styles.testFab}
+              onPress={handleAddTestDocument}
+              disabled={uploading}
+              activeOpacity={0.9}
+            >
+              <Text style={styles.testFabText}>Test</Text>
+            </TouchableOpacity>
           )}
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.addFab, isTablet && styles.addFabTablet, styles.addFabGlow]}
+            onPress={handleAddDocument}
+            disabled={uploading}
+            activeOpacity={0.9}
+          >
+            {uploading ? (
+              <ActivityIndicator size="small" color={Colors.textPrimary} />
+            ) : (
+              <Ionicons name="add" size={28} color={Colors.textPrimary} />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
@@ -490,10 +556,32 @@ const styles = StyleSheet.create({
   subtitleTablet: {
     fontSize: 16,
   },
-  addFab: {
+  headerActions: {
     position: 'absolute',
     right: 20,
     top: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerActionsTablet: {
+    right: 40,
+    top: 80,
+  },
+  testFab: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: Colors.accent + '30',
+    borderWidth: 1,
+    borderColor: Colors.accent + '60',
+  },
+  testFabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.accent,
+  },
+  addFab: {
     width: 48,
     height: 48,
     borderRadius: 24,
@@ -701,6 +789,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
+  },
+  testDocumentButton: {
+    marginTop: 12,
+    backgroundColor: Colors.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: Colors.accent + '50',
+  },
+  testDocumentButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.accent,
   },
   loadingContainer: {
     flex: 1,

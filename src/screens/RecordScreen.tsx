@@ -28,7 +28,7 @@ import { Colors } from '../constants/colors';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
-import { uploadRecording } from '../services/storageService';
+import { uploadRecordingWithFallback } from '../services/storageService';
 import { formatDuration } from '../utils/dateUtils';
 import { MAX_RECORDING_DURATION_SEC, getAudioDuration } from '../utils/audioUtils';
 import { RootStackParamList } from '../navigation/types';
@@ -283,21 +283,18 @@ const RecordScreen: React.FC = () => {
 
     try {
       const noteId = generateId();
-      let finalAudioUri = audioUri;
-
-      if (user?.uid && isPremium) {
-        try {
-          finalAudioUri = await uploadRecording(
-            audioUri,
-            noteId,
-            user.email ?? undefined,
-            user.uid
-          );
-          console.log('Ses kaydı Storage\'a yüklendi:', finalAudioUri);
-        } catch (uploadErr) {
-          console.error('Storage yükleme hatası:', uploadErr);
-          console.warn('Local URI kullanılıyor:', audioUri);
-        }
+      // Premium: cloud'a yükle; başarısız olursa local path kullanılır (fallback)
+      const finalAudioUri =
+        user?.uid && isPremium
+          ? await uploadRecordingWithFallback(
+              audioUri,
+              noteId,
+              user.email ?? undefined,
+              user.uid
+            )
+          : audioUri;
+      if (user?.uid && isPremium && finalAudioUri !== audioUri) {
+        console.log('Ses kaydı Storage\'a yüklendi:', finalAudioUri);
       }
 
       const newNote: VoiceNote = {
