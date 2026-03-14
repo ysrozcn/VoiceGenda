@@ -35,6 +35,16 @@ yarn-error.*
 .env*.local
 .env
 
+# Firebase / Google config (API keys, project IDs - asla commit etmeyin)
+GoogleService-Info.plist
+**/GoogleService-Info.plist
+google-services.json
+**/google-services.json
+
+# Firebase rules (proje yapısı ve güvenlik kuralları - repo'da tutulmamalı)
+firestore.rules
+storage.rules
+
 # TypeScript
 *.tsbuildinfo
 
