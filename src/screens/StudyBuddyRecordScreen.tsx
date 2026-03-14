@@ -11,6 +11,7 @@ import {
   Platform,
   Linking,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
@@ -18,6 +19,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../constants/colors';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
@@ -57,6 +59,13 @@ const StudyBuddyRecordScreen: React.FC = () => {
   const recordingRef = useRef<Audio.Recording | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const ripple1 = useRef(new Animated.Value(1)).current;
+  const ripple2 = useRef(new Animated.Value(1)).current;
+  const ripple3 = useRef(new Animated.Value(1)).current;
+  const rippleOpacity1 = useRef(new Animated.Value(0.6)).current;
+  const rippleOpacity2 = useRef(new Animated.Value(0.4)).current;
+  const rippleOpacity3 = useRef(new Animated.Value(0.2)).current;
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     const loadDoc = async () => {
@@ -84,12 +93,37 @@ const StudyBuddyRecordScreen: React.FC = () => {
     if (recordingStatus === 'recording') {
       Animated.loop(
         Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.2, duration: 800, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1.08, duration: 700, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
         ])
       ).start();
+
+      const makeRipple = (scale: Animated.Value, opacity: Animated.Value, delay: number) =>
+        Animated.loop(
+          Animated.sequence([
+            Animated.delay(delay),
+            Animated.parallel([
+              Animated.timing(scale, { toValue: 2.2, duration: 1800, useNativeDriver: true }),
+              Animated.timing(opacity, { toValue: 0, duration: 1800, useNativeDriver: true }),
+            ]),
+            Animated.parallel([
+              Animated.timing(scale, { toValue: 1, duration: 0, useNativeDriver: true }),
+              Animated.timing(opacity, { toValue: 0.5, duration: 0, useNativeDriver: true }),
+            ]),
+          ])
+        );
+
+      makeRipple(ripple1, rippleOpacity1, 0).start();
+      makeRipple(ripple2, rippleOpacity2, 600).start();
+      makeRipple(ripple3, rippleOpacity3, 1200).start();
     } else {
       pulseAnim.setValue(1);
+      ripple1.setValue(1);
+      ripple2.setValue(1);
+      ripple3.setValue(1);
+      rippleOpacity1.setValue(0.5);
+      rippleOpacity2.setValue(0.4);
+      rippleOpacity3.setValue(0.2);
     }
   }, [recordingStatus]);
 
@@ -216,6 +250,9 @@ const StudyBuddyRecordScreen: React.FC = () => {
     ]);
   };
 
+  const MIC_SIZE = isTablet ? 180 : 150;
+  const RIPPLE_SIZE = MIC_SIZE;
+
   if (!document) {
     return (
       <View style={styles.loadingContainer}>
@@ -226,8 +263,13 @@ const StudyBuddyRecordScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, isTablet && styles.headerTablet]}>
-        <TouchableOpacity onPress={() => !processing && navigation.goBack()} style={styles.closeButton}>
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 12 }, isTablet && styles.headerTablet]}>
+        <TouchableOpacity
+          onPress={() => !processing && navigation.goBack()}
+          style={styles.closeButton}
+          disabled={processing}
+        >
           <Ionicons name="arrow-back" size={isTablet ? 28 : 24} color={Colors.textSecondary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, isTablet && styles.headerTitleTablet]} numberOfLines={1}>
@@ -237,56 +279,185 @@ const StudyBuddyRecordScreen: React.FC = () => {
       </View>
 
       {processing ? (
+        /* ─── Analiz Yükleniyor ─────────────────────────────────────────── */
         <View style={styles.processingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.processingText}>{processingStep}</Text>
+          <View style={styles.processingCard}>
+            <View style={styles.processingIconRing}>
+              <ActivityIndicator size="large" color={Colors.primary} />
+            </View>
+            <Text style={styles.processingTitle}>Analiz Ediliyor</Text>
+            <Text style={styles.processingText}>{processingStep}</Text>
+            <View style={styles.processingDots}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={[styles.processingDot, { opacity: 0.4 + i * 0.2 }]} />
+              ))}
+            </View>
+          </View>
         </View>
       ) : (
-        <View style={[styles.content, isTablet && styles.contentTablet]}>
-          <View style={styles.durationContainer}>
+        <ScrollView
+          contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* ─── Döküman Bilgi Kartı ──────────────────────────────────────── */}
+          <View style={styles.docInfoCard}>
+            <View style={styles.docInfoIcon}>
+              <Ionicons name="document-text" size={20} color={Colors.accent} />
+            </View>
+            <Text style={styles.docInfoLabel} numberOfLines={2}>
+              {document.title}
+            </Text>
+          </View>
+
+          {/* ─── Durum / Süre ─────────────────────────────────────────────── */}
+          <View style={styles.statusArea}>
+            {recordingStatus === 'recording' ? (
+              <View style={styles.recordingBadge}>
+                <Animated.View style={[styles.recordingDot, { transform: [{ scale: pulseAnim }] }]} />
+                <Text style={styles.recordingBadgeText}>KAYIT</Text>
+              </View>
+            ) : recordingStatus === 'stopped' ? (
+              <View style={styles.doneBadge}>
+                <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
+                <Text style={styles.doneBadgeText}>Kayıt Tamamlandı</Text>
+              </View>
+            ) : (
+              <Text style={styles.idleHint}>Konuşun, AI sizi dinliyor</Text>
+            )}
             <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>
               {formatDuration(duration)}
             </Text>
+          </View>
+
+          {/* ─── Mikrofon Butonu Alanı ────────────────────────────────────── */}
+          <View style={[styles.micArea, { height: RIPPLE_SIZE * 2.4 }]}>
+            {/* Ripple dalgaları (sadece kayıt sırasında) */}
             {recordingStatus === 'recording' && (
-              <Animated.View
-                style={[styles.recordingDot, { transform: [{ scale: pulseAnim }] }]}
-              />
+              <>
+                {[
+                  { scale: ripple1, opacity: rippleOpacity1 },
+                  { scale: ripple2, opacity: rippleOpacity2 },
+                  { scale: ripple3, opacity: rippleOpacity3 },
+                ].map((r, i) => (
+                  <Animated.View
+                    key={i}
+                    style={[
+                      styles.ripple,
+                      {
+                        width: RIPPLE_SIZE,
+                        height: RIPPLE_SIZE,
+                        borderRadius: RIPPLE_SIZE / 2,
+                        transform: [{ scale: r.scale }],
+                        opacity: r.opacity,
+                      },
+                    ]}
+                  />
+                ))}
+              </>
+            )}
+
+            {/* Dış dekoratif halka */}
+            <View
+              style={[
+                styles.micOuterRing,
+                {
+                  width: MIC_SIZE + 32,
+                  height: MIC_SIZE + 32,
+                  borderRadius: (MIC_SIZE + 32) / 2,
+                  borderColor:
+                    recordingStatus === 'recording'
+                      ? Colors.error + '60'
+                      : recordingStatus === 'stopped'
+                      ? Colors.success + '60'
+                      : Colors.primary + '40',
+                },
+              ]}
+            />
+
+            {/* Ana buton */}
+            {recordingStatus === 'idle' && !audioUri && (
+              <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+                <TouchableOpacity
+                  style={[
+                    styles.micButton,
+                    { width: MIC_SIZE, height: MIC_SIZE, borderRadius: MIC_SIZE / 2 },
+                    styles.micButtonIdle,
+                  ]}
+                  onPress={startRecording}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="mic" size={isTablet ? 60 : 52} color={Colors.textPrimary} />
+                  <Text style={styles.micButtonLabel}>{t('studyBuddy.recordAudio')}</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            )}
+
+            {recordingStatus === 'recording' && (
+              <TouchableOpacity
+                style={[
+                  styles.micButton,
+                  { width: MIC_SIZE, height: MIC_SIZE, borderRadius: MIC_SIZE / 2 },
+                  styles.micButtonRecording,
+                ]}
+                onPress={stopRecording}
+                activeOpacity={0.85}
+              >
+                <View style={styles.stopIcon} />
+                <Text style={styles.micButtonLabelDark}>Durdur</Text>
+              </TouchableOpacity>
+            )}
+
+            {recordingStatus === 'stopped' && audioUri && (
+              <View
+                style={[
+                  styles.micButton,
+                  { width: MIC_SIZE, height: MIC_SIZE, borderRadius: MIC_SIZE / 2 },
+                  styles.micButtonDone,
+                ]}
+              >
+                <Ionicons name="checkmark" size={isTablet ? 60 : 52} color={Colors.success} />
+              </View>
             )}
           </View>
 
+          {/* ─── Alt Aksiyonlar ───────────────────────────────────────────── */}
           {recordingStatus === 'idle' && !audioUri && (
-            <View style={styles.actionsRow}>
-              <TouchableOpacity style={styles.recordButton} onPress={startRecording}>
-                <Ionicons name="mic" size={48} color={Colors.textPrimary} />
-                <Text style={styles.recordButtonText}>{t('studyBuddy.recordAudio')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.uploadButton} onPress={pickAudio}>
-                <Ionicons name="document-attach" size={32} color={Colors.textPrimary} />
+            <View style={styles.bottomActions}>
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerLabel}>veya</Text>
+                <View style={styles.dividerLine} />
+              </View>
+              <TouchableOpacity style={styles.uploadButton} onPress={pickAudio} activeOpacity={0.8}>
+                <Ionicons name="musical-note" size={22} color={Colors.accentSecondary} />
                 <Text style={styles.uploadButtonText}>{t('record.uploadFile')}</Text>
               </TouchableOpacity>
             </View>
           )}
 
-          {recordingStatus === 'recording' && (
-            <TouchableOpacity style={styles.stopButton} onPress={stopRecording}>
-              <Ionicons name="stop" size={64} color={Colors.error} />
-              <Text style={styles.stopButtonText}>Kaydı Durdur</Text>
-            </TouchableOpacity>
-          )}
-
           {recordingStatus === 'stopped' && audioUri && (
             <View style={styles.analyzeSection}>
-              <Text style={styles.analyzeLabel}>{t('studyBuddy.analysisComplete')}</Text>
-              <TouchableOpacity style={styles.analyzeButton} onPress={runAnalysis}>
-                <Ionicons name="analytics" size={24} color={Colors.textPrimary} />
-                <Text style={styles.analyzeButtonText}>Analizi Görüntüle</Text>
+              <TouchableOpacity style={styles.analyzeButton} onPress={runAnalysis} activeOpacity={0.85}>
+                <Ionicons name="sparkles" size={22} color={Colors.textPrimary} />
+                <Text style={styles.analyzeButtonText}>AI Analizi Başlat</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.discardButton} onPress={discardRecording}>
+              <TouchableOpacity style={styles.discardButton} onPress={discardRecording} activeOpacity={0.8}>
+                <Ionicons name="trash-outline" size={16} color={Colors.textMuted} />
                 <Text style={styles.discardButtonText}>{t('record.discardRecording')}</Text>
               </TouchableOpacity>
             </View>
           )}
-        </View>
+
+          {/* ─── İpuçları ─────────────────────────────────────────────────── */}
+          {recordingStatus === 'idle' && (
+            <View style={styles.tipsCard}>
+              <Text style={styles.tipsTitle}>💡 İpuçları</Text>
+              <Text style={styles.tipItem}>• Dokümanı yüksek sesle ve net anlatın</Text>
+              <Text style={styles.tipItem}>• Sessiz bir ortamda kayıt yapın</Text>
+              <Text style={styles.tipItem}>• Konuyu kendi kelimelerinizle ifade edin</Text>
+            </View>
+          )}
+        </ScrollView>
       )}
     </View>
   );
@@ -306,137 +477,347 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 56,
-    paddingBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
   headerTablet: {
-    paddingTop: 64,
     paddingHorizontal: 24,
   },
   closeButton: {
-    padding: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.backgroundSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
     color: Colors.textPrimary,
     textAlign: 'center',
+    marginHorizontal: 8,
   },
   headerTitleTablet: {
-    fontSize: 20,
+    fontSize: 18,
   },
+  // ─── Content ───────────────────────────────────────────────────────────────
   content: {
-    flex: 1,
     paddingHorizontal: 24,
-    paddingTop: 40,
+    paddingBottom: 40,
+    alignItems: 'center',
   },
   contentTablet: {
     paddingHorizontal: 48,
-    paddingTop: 60,
   },
-  durationContainer: {
+  // ─── Doc Info Card ─────────────────────────────────────────────────────────
+  docInfoCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginTop: 24,
+    marginBottom: 4,
+    alignSelf: 'stretch',
+    borderWidth: 1,
+    borderColor: Colors.accent + '30',
     gap: 12,
-    marginBottom: 32,
   },
-  durationText: {
-    fontSize: 36,
-    fontWeight: 'bold',
+  docInfoIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.accent + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  docInfoLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
     color: Colors.textPrimary,
+    lineHeight: 20,
   },
-  durationTextTablet: {
-    fontSize: 42,
+  // ─── Status Area ───────────────────────────────────────────────────────────
+  statusArea: {
+    alignItems: 'center',
+    marginTop: 28,
+    marginBottom: 8,
+    gap: 10,
+  },
+  recordingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.error + '20',
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.error + '50',
   },
   recordingDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: Colors.error,
   },
-  actionsRow: {
-    alignItems: 'center',
-    gap: 24,
+  recordingBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.error,
+    letterSpacing: 1.5,
   },
-  recordButton: {
+  doneBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.primary,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.success + '20',
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.success + '50',
   },
-  recordButtonText: {
-    marginTop: 8,
-    fontSize: 14,
-    color: Colors.textPrimary,
+  doneBadgeText: {
+    fontSize: 13,
     fontWeight: '600',
+    color: Colors.success,
+  },
+  idleHint: {
+    fontSize: 14,
+    color: Colors.textMuted,
+    fontStyle: 'italic',
+  },
+  durationText: {
+    fontSize: 52,
+    fontWeight: '200',
+    color: Colors.textPrimary,
+    letterSpacing: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  durationTextTablet: {
+    fontSize: 68,
+  },
+  // ─── Mic Area ──────────────────────────────────────────────────────────────
+  micArea: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+    marginVertical: 8,
+  },
+  ripple: {
+    position: 'absolute',
+    backgroundColor: Colors.error + '30',
+    borderWidth: 1,
+    borderColor: Colors.error + '50',
+  },
+  micOuterRing: {
+    position: 'absolute',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
+  micButton: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  micButtonIdle: {
+    backgroundColor: Colors.primary,
+    shadowColor: Colors.primary,
+  },
+  micButtonRecording: {
+    backgroundColor: Colors.error + '20',
+    borderWidth: 2,
+    borderColor: Colors.error,
+    shadowColor: Colors.error,
+  },
+  micButtonDone: {
+    backgroundColor: Colors.success + '15',
+    borderWidth: 2,
+    borderColor: Colors.success,
+    shadowColor: Colors.success,
+  },
+  micButtonLabel: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+    opacity: 0.9,
+  },
+  micButtonLabelDark: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.error,
+  },
+  stopIcon: {
+    width: 28,
+    height: 28,
+    backgroundColor: Colors.error,
+    borderRadius: 6,
+  },
+  // ─── Bottom Actions ────────────────────────────────────────────────────────
+  bottomActions: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 8,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    gap: 12,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.border,
+  },
+  dividerLabel: {
+    fontSize: 13,
+    color: Colors.textMuted,
   },
   uploadButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.backgroundSecondary,
     paddingVertical: 14,
-    paddingHorizontal: 24,
+    paddingHorizontal: 28,
     borderRadius: 16,
-    gap: 8,
+    gap: 10,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.accentSecondary + '40',
+    alignSelf: 'stretch',
+    justifyContent: 'center',
   },
   uploadButtonText: {
-    fontSize: 16,
-    color: Colors.textPrimary,
-    fontWeight: '500',
-  },
-  stopButton: {
-    alignItems: 'center',
-  },
-  stopButtonText: {
-    marginTop: 12,
-    fontSize: 16,
-    color: Colors.error,
+    fontSize: 15,
+    color: Colors.accentSecondary,
     fontWeight: '600',
   },
-  processingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 16,
-  },
-  processingText: {
-    fontSize: 16,
-    color: Colors.textSecondary,
-  },
+  // ─── Analyze Section ───────────────────────────────────────────────────────
   analyzeSection: {
+    alignSelf: 'stretch',
     alignItems: 'center',
-    gap: 16,
-  },
-  analyzeLabel: {
-    fontSize: 16,
-    color: Colors.textSecondary,
+    gap: 14,
+    marginTop: 8,
   },
   analyzeButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.accent,
-    paddingVertical: 16,
-    paddingHorizontal: 28,
-    borderRadius: 16,
+    backgroundColor: Colors.primary,
+    paddingVertical: 18,
+    paddingHorizontal: 36,
+    borderRadius: 20,
     gap: 10,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    elevation: 8,
   },
   analyzeButtonText: {
     fontSize: 17,
-    fontWeight: '600',
+    fontWeight: '700',
     color: Colors.textPrimary,
   },
   discardButton: {
-    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 10,
   },
   discardButtonText: {
     fontSize: 14,
     color: Colors.textMuted,
+  },
+  // ─── Processing ────────────────────────────────────────────────────────────
+  processingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  processingCard: {
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 28,
+    paddingVertical: 40,
+    paddingHorizontal: 32,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.primary + '40',
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 24,
+    elevation: 12,
+    width: '100%',
+    gap: 12,
+  },
+  processingIconRing: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: Colors.primary + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.primary + '50',
+    marginBottom: 8,
+  },
+  processingTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  processingText: {
+    fontSize: 15,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
+  processingDots: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  processingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.primary,
+  },
+  // ─── Tips Card ─────────────────────────────────────────────────────────────
+  tipsCard: {
+    alignSelf: 'stretch',
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 24,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 8,
+  },
+  tipsTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+    marginBottom: 4,
+  },
+  tipItem: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    lineHeight: 20,
   },
 });
 

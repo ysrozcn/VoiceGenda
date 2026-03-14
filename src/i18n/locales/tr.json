@@ -352,7 +352,9 @@
     "appleSignInFailed": "Apple ile giriş yapılamadı",
     "appleSignInOnlyIOS": "Apple ile giriş sadece iOS cihazlarda kullanılabilir",
     "unavailable": "Kullanılamıyor",
-    "googleSignInExpoMessage": "Google ile giriş Expo Go'da çalışmaz. Development build kullanmanız gerekiyor."
+    "googleSignInExpoMessage": "Google ile giriş Expo Go'da çalışmaz. Development build kullanmanız gerekiyor.",
+    "dataNoticeTitle": "Veri Saklama Bildirimi",
+    "dataNoticeBody": "Hesabınıza ait ses kayıtları, özet ve analiz verileri; farklı cihazlardan notlarınıza kesintisiz erişim sağlayabilmeniz amacıyla güvenli sunucularımızda şifreli olarak saklanmaktadır. Bu veriler yalnızca size özel olup hiçbir üçüncü taraf yazılımıyla paylaşılmamakta, reklam veya analitik amaçlarla kullanılmamaktadır."
   },
   "onboarding": {
     "welcome": "VoiceGenda'ya Hoş Geldiniz",

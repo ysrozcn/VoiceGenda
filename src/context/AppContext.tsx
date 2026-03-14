@@ -10,7 +10,7 @@ import {
   saveQuizzes,
 } from '../utils/storage';
 import { useAuth } from './AuthContext';
-import { syncUserNoteIds } from '../services/userService';
+import { syncUserNoteIds, deleteNoteFromFirestore, deleteQuizFromFirestore } from '../services/userService';
 import { deleteStorageFile, isStorageUrl } from '../services/storageService';
 
 type AppAction =
@@ -210,7 +210,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       dispatch({ type: 'DELETE_NOTE', payload: noteId });
       await saveNotes(newNotes, userId);
-      if (userId) syncUserNoteIds(userId, newNotes.map((n) => n.id)).catch(() => {});
+      if (userId) {
+        syncUserNoteIds(userId, newNotes.map((n) => n.id)).catch(() => {});
+        deleteNoteFromFirestore(userId, noteId).catch(() => {});
+      }
       console.log('Not silindi:', noteId);
 
       if (note) {
@@ -258,6 +261,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const deleteQuiz = async (quizId: string) => {
     dispatch({ type: 'DELETE_QUIZ', payload: quizId });
     await saveQuizzes(state.quizzes.filter((q) => q.id !== quizId), userId);
+    if (userId) deleteQuizFromFirestore(userId, quizId).catch(() => {});
   };
 
   // Yardımcı fonksiyonlar

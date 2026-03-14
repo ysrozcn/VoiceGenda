@@ -240,6 +240,15 @@ const RegisterScreen: React.FC = () => {
               </View>
             ) : null}
 
+            {/* Data Storage Notice */}
+            <View style={styles.dataNotice}>
+              <Ionicons name="shield-checkmark" size={18} color={Colors.accentSecondary} style={styles.dataNoticeIcon} />
+              <View style={styles.dataNoticeContent}>
+                <Text style={styles.dataNoticeTitle}>{t('auth.dataNoticeTitle')}</Text>
+                <Text style={styles.dataNoticeBody}>{t('auth.dataNoticeBody')}</Text>
+              </View>
+            </View>
+
             {/* Register Button */}
             <TouchableOpacity
               style={[styles.button, styles.primaryButton, loading && styles.buttonDisabled]}
@@ -453,6 +462,36 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontSize: 14,
     fontWeight: '600',
+  },
+  dataNotice: {
+    flexDirection: 'row',
+    backgroundColor: Colors.accentSecondary + '12',
+    borderWidth: 1,
+    borderColor: Colors.accentSecondary + '35',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+    gap: 10,
+    alignItems: 'flex-start',
+  },
+  dataNoticeIcon: {
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  dataNoticeContent: {
+    flex: 1,
+    gap: 4,
+  },
+  dataNoticeTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.accentSecondary,
+    letterSpacing: 0.2,
+  },
+  dataNoticeBody: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 18,
   },
 });
 

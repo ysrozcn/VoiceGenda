@@ -352,7 +352,9 @@
     "appleSignInFailed": "Apple sign in failed",
     "appleSignInOnlyIOS": "Apple sign in is only available on iOS devices",
     "unavailable": "Unavailable",
-    "googleSignInExpoMessage": "Google sign in does not work in Expo Go. You need to use a development build."
+    "googleSignInExpoMessage": "Google sign in does not work in Expo Go. You need to use a development build.",
+    "dataNoticeTitle": "Data Storage Notice",
+    "dataNoticeBody": "Your voice recordings, summaries and analysis data are stored securely on our servers in encrypted form to ensure seamless access to your notes across all your devices. This data is strictly private to you and is never shared with any third party, nor used for advertising or analytics purposes."
   },
   "onboarding": {
     "welcome": "Welcome to VoiceGenda",
