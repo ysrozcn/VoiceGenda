@@ -15,6 +15,7 @@
     "ios": {
       "googleServicesFile": "./GoogleService-Info.plist",
       "supportsTablet": true,
+      "requireFullScreen": true,
       "bundleIdentifier": "com.voicebook.app",
       "buildNumber": "12",
       "icon": "./assets/icon.png",

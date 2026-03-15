@@ -7,6 +7,7 @@ import {
   Easing,
   useWindowDimensions,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 
 interface LoadingScreenProps {
@@ -99,7 +100,7 @@ const LoadingScreen: React.FC<LoadingScreenProps> = ({
             ]}
           >
             <View style={styles.logoInner}>
-              <Text style={styles.logoText}>🎙️</Text>
+              <Ionicons name="mic" size={48} color={Colors.textPrimary} />
             </View>
           </Animated.View>
         </View>
@@ -190,9 +191,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.backgroundSecondary,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  logoText: {
-    fontSize: 48,
   },
   appName: {
     fontSize: 36,

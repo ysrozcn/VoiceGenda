@@ -29,6 +29,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
+import { TopicIcon } from '../components/TopicIcon';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
@@ -259,7 +260,7 @@ const CalendarScreen: React.FC = () => {
         >
           <View style={styles.noteHeader}>
             <View style={[styles.topicBadge, { backgroundColor: topic?.color + '30' }]}>
-              <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{topic?.icon}</Text>
+              <TopicIcon icon={topic?.icon} size={isTablet ? 18 : 14} color={topic?.color ?? Colors.textPrimary} />
               <Text style={[styles.topicName, { color: topic?.color }, isTablet && styles.topicNameTablet]}>{topic?.name}</Text>
             </View>
             <Text style={[styles.noteTime, isTablet && styles.noteTimeTablet]}>{formatTime(new Date(note.createdAt))}</Text>
@@ -292,7 +293,7 @@ const CalendarScreen: React.FC = () => {
         >
           <View style={styles.noteHeader}>
             <View style={[styles.topicBadge, { backgroundColor: Colors.accent + '30' }]}>
-              <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>📄</Text>
+              <Ionicons name="document-text" size={isTablet ? 14 : 12} color={Colors.accent} style={{ marginRight: 6 }} />
               <Text style={[styles.topicName, { color: Colors.accent }, isTablet && styles.topicNameTablet]}>{t('studyBuddy.title')}</Text>
             </View>
             <Text style={[styles.noteTime, isTablet && styles.noteTimeTablet]}>{formatTime(new Date(doc.createdAt))}</Text>
@@ -316,7 +317,7 @@ const CalendarScreen: React.FC = () => {
       >
         <View style={styles.noteHeader}>
           <View style={[styles.topicBadge, { backgroundColor: Colors.accent + '30' }]}>
-            <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>🎤</Text>
+            <Ionicons name="mic" size={isTablet ? 14 : 12} color={Colors.accent} style={{ marginRight: 6 }} />
             <Text style={[styles.topicName, { color: Colors.accent }, isTablet && styles.topicNameTablet]}>{t('studyBuddy.title')}</Text>
           </View>
           <Text style={[styles.noteTime, isTablet && styles.noteTimeTablet]}>{formatTime(new Date(session.createdAt))}</Text>

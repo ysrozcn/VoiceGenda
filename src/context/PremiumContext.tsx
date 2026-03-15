@@ -9,6 +9,7 @@ import {
   incrementUsage,
   MonthlyUsage,
 } from '../services/premiumService';
+import { getCachedPremium, setCachedPremium } from '../utils/premiumStorage';
 
 interface PremiumContextType {
   isPremium: boolean;
@@ -49,35 +50,69 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
       setLoading(false);
       return;
     }
+    const uid = user.uid;
+    const email = user.email ?? null;
     try {
       setLoading(true);
 
-      const timeout = <T,>(promise: Promise<T>, ms: number, fallback: T): Promise<T> =>
+      const timeoutReject = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+        Promise.race([
+          promise,
+          new Promise<T>((_, reject) =>
+            setTimeout(() => reject(new Error('timeout')), ms)
+          ),
+        ]);
+      const timeoutFallback = <T,>(promise: Promise<T>, ms: number, fallback: T): Promise<T> =>
         Promise.race([
           promise,
           new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
         ]);
 
-      const [premium, studyBuddyPremium, monthlyUsage] = await Promise.all([
-        timeout(getUserPremiumStatus(user.uid, user.email), 5000, false),
-        timeout(getUserStudyBuddyStatus(user.uid, user.email), 5000, false),
-        timeout(getMonthlyUsage(user.uid), 5000, { summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 }),
-      ]);
-      setIsPremium(premium);
-      setIsStudyBuddyPremium(studyBuddyPremium);
-      setUsage(monthlyUsage);
+      const usageResult = await timeoutFallback(
+        getMonthlyUsage(uid),
+        5000,
+        { summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 }
+      );
+      setUsage(usageResult);
+
+      try {
+        const [premium, studyBuddyPremium] = await Promise.all([
+          timeoutReject(getUserPremiumStatus(uid, email), 8000),
+          timeoutReject(getUserStudyBuddyStatus(uid, email), 8000),
+        ]);
+        setIsPremium(premium);
+        setIsStudyBuddyPremium(studyBuddyPremium);
+        await setCachedPremium(uid, premium, studyBuddyPremium);
+      } catch (premiumError) {
+        console.warn('[Premium] Firestore premium check failed or timed out, keeping current state', premiumError);
+        // Do not overwrite isPremium / isStudyBuddyPremium; keep cache/current state
+      }
     } catch (error) {
       console.error('[Premium] refreshPremium hatası:', error);
-      setIsPremium(false);
-      setIsStudyBuddyPremium(false);
-      setUsage({ summaries: 0, mindMaps: 0, quizzes: 0, studyBuddySessions: 0 });
+      // Do not overwrite premium state on generic error; only clear if no user
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    refreshPremium();
+    if (!user?.uid) {
+      setIsPremium(false);
+      setIsStudyBuddyPremium(false);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const cached = await getCachedPremium(user.uid);
+      if (cancelled) return;
+      if (cached) {
+        setIsPremium(cached.isPremium);
+        setIsStudyBuddyPremium(cached.isStudyBuddyPremium);
+      }
+      await refreshPremium();
+    })();
+    return () => { cancelled = true; };
   }, [user?.uid]);
 
   const checkFeature = async (

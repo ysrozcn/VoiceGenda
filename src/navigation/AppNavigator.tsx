@@ -43,11 +43,11 @@ interface TabIconProps {
   iconNameFocused: keyof typeof Ionicons.glyphMap;
   label: string;
   isTablet: boolean;
-  badge?: string;
+  badgeIcon?: keyof typeof Ionicons.glyphMap;
   badgeColor?: string;
 }
 
-const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, label, isTablet, badge, badgeColor }) => (
+const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, label, isTablet, badgeIcon, badgeColor }) => (
   <View style={[styles.tabIconContainer, isTablet && styles.tabIconContainerTablet]}>
     <View>
       <Ionicons
@@ -55,9 +55,9 @@ const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, l
         size={isTablet ? 26 : 24}
         color={focused ? Colors.primary : Colors.textMuted}
       />
-      {badge && (
+      {badgeIcon != null && (
         <View style={[styles.tabBadge, { backgroundColor: badgeColor || Colors.success }]}>
-          <Text style={styles.tabBadgeText}>{badge}</Text>
+          <Ionicons name={badgeIcon} size={12} color="#fff" />
         </View>
       )}
     </View>
@@ -80,11 +80,11 @@ const MainTabs: React.FC = () => {
   const isTablet = width >= 768;
   const { isPremium, isStudyBuddyPremium } = usePremium();
   
-  // StudyBuddy tab badge
+  // StudyBuddy tab badge (icon only, no emoji)
   const getStudyBuddyBadge = () => {
     if (isStudyBuddyPremium) return undefined;
-    if (isPremium) return { text: '⭐', color: '#FF9500' };
-    return { text: '🎁', color: Colors.success };
+    if (isPremium) return { badgeIcon: 'star' as const, color: '#FF9500' };
+    return { badgeIcon: 'gift' as const, color: Colors.success };
   };
 
   const studyBuddyBadge = getStudyBuddyBadge();
@@ -148,7 +148,7 @@ const MainTabs: React.FC = () => {
               iconNameFocused="book" 
               label={t('tabs.studyBuddy')} 
               isTablet={isTablet}
-              badge={studyBuddyBadge?.text}
+              badgeIcon={studyBuddyBadge?.badgeIcon}
               badgeColor={studyBuddyBadge?.color}
             />
           ),
@@ -346,11 +346,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 4,
-  },
-  tabBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.textPrimary,
   },
 });
 

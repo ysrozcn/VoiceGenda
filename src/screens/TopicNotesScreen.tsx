@@ -12,6 +12,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
+import { TopicIcon } from '../components/TopicIcon';
 import { useApp } from '../context/AppContext';
 import { formatDateTime, formatDuration } from '../utils/dateUtils';
 import { RootStackParamList } from '../navigation/types';
@@ -86,7 +87,7 @@ const TopicNotesScreen: React.FC = () => {
           <Ionicons name="arrow-back" size={isTablet ? 28 : 24} color={Colors.textPrimary} />
         </TouchableOpacity>
         <View style={[styles.topicBadge, { backgroundColor: topic.color + '30' }]}>
-          <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{topic.icon}</Text>
+          <TopicIcon icon={topic.icon} size={isTablet ? 20 : 18} color={topic.color} />
           <Text style={[styles.topicName, isTablet && styles.topicNameTablet, { color: topic.color }]}>{topic.name}</Text>
         </View>
         <View style={{ width: isTablet ? 48 : 40 }} />

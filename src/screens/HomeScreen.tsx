@@ -15,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
+import { TopicIcon } from '../components/TopicIcon';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { groupNotesByDay, formatDate, formatTime, formatDuration } from '../utils/dateUtils';
@@ -44,7 +45,7 @@ const HomeScreen: React.FC = () => {
       >
         <View style={styles.noteHeader}>
           <View style={[styles.topicBadge, { backgroundColor: topic?.color + '30' }]}>
-            <Text style={styles.topicIcon}>{topic?.icon}</Text>
+            <TopicIcon icon={topic?.icon} size={isTablet ? 18 : 14} color={topic?.color ?? Colors.textPrimary} />
             <Text style={[styles.topicName, { color: topic?.color }]}>
               {topic?.name}
             </Text>

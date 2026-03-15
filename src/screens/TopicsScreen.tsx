@@ -19,8 +19,9 @@ import { Ionicons } from '@expo/vector-icons';
 const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 };
-import { Colors, TopicIcons } from '../constants/colors';
+import { Colors, TopicIcons, getTopicIconName } from '../constants/colors';
 import { useApp } from '../context/AppContext';
+import { TopicIcon } from '../components/TopicIcon';
 import { RootStackParamList } from '../navigation/types';
 import { Topic } from '../types';
 
@@ -51,7 +52,7 @@ const TopicsScreen: React.FC = () => {
     setEditingTopic(topic);
     setTopicName(topic.name);
     setSelectedColor(topic.color);
-    setSelectedIcon(topic.icon);
+    setSelectedIcon(getTopicIconName(topic.icon));
     setShowModal(true);
   };
 
@@ -114,7 +115,7 @@ const TopicsScreen: React.FC = () => {
         activeOpacity={0.7}
       >
         <View style={[styles.topicIconContainer, isTablet && styles.topicIconContainerTablet, { backgroundColor: item.color + '30' }]}>
-          <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{item.icon}</Text>
+          <TopicIcon icon={item.icon} size={isTablet ? 28 : 24} color={item.color} />
         </View>
 
         <View style={styles.topicInfo}>
@@ -203,7 +204,7 @@ const TopicsScreen: React.FC = () => {
                     ]}
                     onPress={() => setSelectedIcon(icon)}
                   >
-                    <Text style={[styles.iconOptionText, isTablet && styles.iconOptionTextTablet]}>{icon}</Text>
+                    <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={isTablet ? 26 : 22} color={Colors.textPrimary} />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -233,7 +234,7 @@ const TopicsScreen: React.FC = () => {
               <Text style={[styles.inputLabel, isTablet && styles.inputLabelTablet]}>{t('topics.preview')}</Text>
               <View style={[styles.preview, isTablet && styles.previewTablet]}>
                 <View style={[styles.previewIcon, isTablet && styles.previewIconTablet, { backgroundColor: selectedColor + '30' }]}>
-                  <Text style={[styles.previewIconText, isTablet && styles.previewIconTextTablet]}>{selectedIcon}</Text>
+                  <TopicIcon icon={selectedIcon} size={isTablet ? 32 : 28} color={selectedColor} />
                 </View>
                 <Text style={[styles.previewName, isTablet && styles.previewNameTablet, { color: selectedColor }]}>
                   {topicName || t('topics.categoryNameLabel')}

@@ -21,6 +21,7 @@ const generateId = (): string => {
 };
 import { useTranslation } from 'react-i18next';
 import { Colors } from '../constants/colors';
+import { TopicIcon } from '../components/TopicIcon';
 import { useApp } from '../context/AppContext';
 import { usePremium } from '../context/PremiumContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -290,7 +291,7 @@ const NoteDetailScreen: React.FC = () => {
       <ScrollView style={[styles.content, isTablet && styles.contentTablet]} showsVerticalScrollIndicator={false}>
         {/* Topic badge */}
         <View style={[styles.topicBadge, { backgroundColor: topic?.color + '30' }]}>
-          <Text style={[styles.topicIcon, isTablet && styles.topicIconTablet]}>{topic?.icon}</Text>
+          <TopicIcon icon={topic?.icon} size={isTablet ? 20 : 18} color={topic?.color ?? Colors.textPrimary} />
           <Text style={[styles.topicName, isTablet && styles.topicNameTablet, { color: topic?.color }]}>{topic?.name}</Text>
         </View>
 

@@ -52,17 +52,28 @@ export const Colors = {
   overlayLight: 'rgba(0, 0, 0, 0.3)',
 };
 
+/** Ionicons glyph names for topic icons (no emojis). */
 export const TopicIcons = [
-  '📚', // Genel
-  '📖', // Kitap
-  '🎓', // Eğitim
-  '💼', // İş
-  '💡', // Fikir
-  '🎯', // Hedef
-  '🔬', // Bilim
-  '🎨', // Sanat
-  '🎵', // Müzik
-  '✍️', // Yazı
-  '🗣️', // Konuşma
-  '📝', // Not
+  'book',
+  'book-outline',
+  'school',
+  'briefcase',
+  'bulb',
+  'flag',
+  'flask',
+  'color-palette',
+  'musical-notes',
+  'create',
+  'chatbubble',
+  'document-text',
 ];
+
+const topicIconSet = new Set(TopicIcons);
+
+/** Resolve topic icon for display: use icon if it's a valid Ionicons name, else fallback (e.g. legacy emoji). */
+export function getTopicIconName(icon: string | undefined): string {
+  if (!icon || typeof icon !== 'string') return 'document-text';
+  const trimmed = icon.trim();
+  if (topicIconSet.has(trimmed)) return trimmed;
+  return 'document-text';
+}

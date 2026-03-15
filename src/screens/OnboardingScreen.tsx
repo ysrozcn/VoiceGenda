@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { setOnboardingComplete } from '../utils/storage';
 import { useApp } from '../context/AppContext';
@@ -28,11 +29,11 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
   const [permissionsGranted, setPermissionsGranted] = useState(false);
 
   const steps = [
-    { icon: '🎙️', title: t('onboarding.welcome'), description: t('onboarding.welcomeDesc'), isPermission: false },
-    { icon: '📚', title: t('onboarding.studyBuddyTitle'), description: t('onboarding.studyBuddyDesc'), isPermission: false, highlight: t('onboarding.studyBuddyFreeTrial') },
-    { icon: '📁', title: t('onboarding.organizeNotes'), description: t('onboarding.organizeNotesDesc'), isPermission: false },
-    { icon: '🤖', title: t('onboarding.aiSummaries'), description: t('onboarding.aiSummariesDesc'), isPermission: false },
-    { icon: '🔐', title: t('onboarding.permissions'), description: t('onboarding.permissionsDesc'), isPermission: true },
+    { icon: 'mic', title: t('onboarding.welcome'), description: t('onboarding.welcomeDesc'), isPermission: false },
+    { icon: 'book', title: t('onboarding.studyBuddyTitle'), description: t('onboarding.studyBuddyDesc'), isPermission: false, highlight: t('onboarding.studyBuddyFreeTrial') },
+    { icon: 'folder', title: t('onboarding.organizeNotes'), description: t('onboarding.organizeNotesDesc'), isPermission: false },
+    { icon: 'sparkles', title: t('onboarding.aiSummaries'), description: t('onboarding.aiSummariesDesc'), isPermission: false },
+    { icon: 'lock-closed', title: t('onboarding.permissions'), description: t('onboarding.permissionsDesc'), isPermission: true },
   ];
 
   const requestPermissions = async () => {
@@ -111,7 +112,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
           </View>
         ) : (
           <View style={styles.iconContainer}>
-            <Text style={styles.icon}>{currentStepData.icon}</Text>
+            <Ionicons name={currentStepData.icon as keyof typeof Ionicons.glyphMap} size={64} color={Colors.primary} />
           </View>
         )}
 

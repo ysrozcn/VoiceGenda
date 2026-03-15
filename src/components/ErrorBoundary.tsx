@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 
 interface Props {
@@ -35,7 +36,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <View style={styles.container}>
-          <Text style={styles.emoji}>😵</Text>
+          <Ionicons name="alert-circle-outline" size={64} color={Colors.textMuted} style={styles.errorIcon} />
           <Text style={styles.title}>Bir şeyler ters gitti</Text>
           <Text style={styles.message}>
             Uygulama beklenmeyen bir hata ile karşılaştı. Lütfen uygulamayı yeniden başlatın.
@@ -58,8 +59,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     padding: 24,
   },
-  emoji: {
-    fontSize: 64,
+  errorIcon: {
     marginBottom: 16,
   },
   title: {

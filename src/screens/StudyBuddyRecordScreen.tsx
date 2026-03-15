@@ -451,7 +451,10 @@ const StudyBuddyRecordScreen: React.FC = () => {
           {/* ─── İpuçları ─────────────────────────────────────────────────── */}
           {recordingStatus === 'idle' && (
             <View style={styles.tipsCard}>
-              <Text style={styles.tipsTitle}>💡 İpuçları</Text>
+              <View style={styles.tipsTitleRow}>
+                <Ionicons name="bulb" size={20} color={Colors.accent} style={{ marginRight: 8 }} />
+                <Text style={styles.tipsTitle}>İpuçları</Text>
+              </View>
               <Text style={styles.tipItem}>• Dokümanı yüksek sesle ve net anlatın</Text>
               <Text style={styles.tipItem}>• Sessiz bir ortamda kayıt yapın</Text>
               <Text style={styles.tipItem}>• Konuyu kendi kelimelerinizle ifade edin</Text>
@@ -808,11 +811,15 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     gap: 8,
   },
+  tipsTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
   tipsTitle: {
     fontSize: 14,
     fontWeight: '600',
     color: Colors.textSecondary,
-    marginBottom: 4,
   },
   tipItem: {
     fontSize: 13,

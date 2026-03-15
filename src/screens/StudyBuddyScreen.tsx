@@ -268,10 +268,16 @@ const StudyBuddyScreen: React.FC = () => {
 
   const renderEmpty = () => (
     <View style={styles.emptyContainer}>
-      <Animated.View style={[styles.emptyEmojiRow, { transform: [{ translateY: emptyTranslateY }] }]}>
-        <Text style={styles.emptyEmoji}>📚</Text>
-        <Text style={styles.emptyEmoji}>🎤</Text>
-        <Text style={styles.emptyEmoji}>✨</Text>
+      <Animated.View style={[styles.emptyIconRow, { transform: [{ translateY: emptyTranslateY }] }]}>
+        <View style={styles.emptyIconWrap}>
+          <Ionicons name="book" size={isTablet ? 40 : 36} color={Colors.primary} />
+        </View>
+        <View style={styles.emptyIconWrap}>
+          <Ionicons name="mic" size={isTablet ? 40 : 36} color={Colors.accent} />
+        </View>
+        <View style={styles.emptyIconWrap}>
+          <Ionicons name="sparkles" size={isTablet ? 40 : 36} color={Colors.accentSecondary} />
+        </View>
       </Animated.View>
       <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>
         {t('studyBuddy.noDocuments')}
@@ -279,7 +285,10 @@ const StudyBuddyScreen: React.FC = () => {
       <Text style={[styles.emptyDesc, isTablet && styles.emptyDescTablet]}>
         {t('studyBuddy.noDocumentsDesc')}
       </Text>
-      <Text style={styles.emptyHint}>PDF yükle → Ses kaydet → AI analizi al 🚀</Text>
+      <View style={styles.emptyHintRow}>
+        <Text style={styles.emptyHint}>PDF yükle → Ses kaydet → AI analizi al</Text>
+        <Ionicons name="rocket" size={16} color={Colors.primary} style={{ marginLeft: 6 }} />
+      </View>
       <TouchableOpacity
         style={[styles.addButton, styles.addButtonGlow]}
         onPress={handleAddDocument}
@@ -310,9 +319,12 @@ const StudyBuddyScreen: React.FC = () => {
         >
           <View style={styles.freeTrialContent}>
             <Ionicons name="gift" size={20} color={Colors.success} />
-            <Text style={styles.freeTrialText}>
-              📚 {t('studyBuddy.trialRemaining', { count: Math.max(0, 1 - (usage.studyBuddySessions || 0)) })}
-            </Text>
+            <View style={styles.freeTrialTextRow}>
+              <Ionicons name="book" size={16} color={Colors.success} style={{ marginRight: 6 }} />
+              <Text style={styles.freeTrialText}>
+                {t('studyBuddy.trialRemaining', { count: Math.max(0, 1 - (usage.studyBuddySessions || 0)) })}
+              </Text>
+            </View>
           </View>
           <TouchableOpacity
             style={styles.freeTrialButton}
@@ -426,6 +438,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+  },
+  freeTrialTextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     flex: 1,
   },
   freeTrialText: {
@@ -641,18 +658,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 40,
   },
-  emptyEmojiRow: {
+  emptyIconRow: {
     flexDirection: 'row',
-    gap: 16,
+    gap: 20,
     marginBottom: 20,
+    alignItems: 'center',
   },
-  emptyEmoji: {
-    fontSize: 48,
+  emptyIconWrap: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    justifyContent: 'center',
   },
   emptyHint: {
     fontSize: 13,
     color: Colors.accent,
-    marginTop: 12,
     fontWeight: '600',
     textAlign: 'center',
   },

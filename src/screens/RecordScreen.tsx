@@ -26,6 +26,7 @@ const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 };
 import { Colors } from '../constants/colors';
+import { TopicIcon } from '../components/TopicIcon';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
@@ -582,9 +583,7 @@ const RecordScreen: React.FC = () => {
               onPress={() => setShowTopicModal(true)}
             >
               <View style={styles.topicSelectorContent}>
-                <Text style={[styles.topicSelectorIcon, isTablet && styles.topicSelectorIconTablet]}>
-                  {selectedTopic?.icon}
-                </Text>
+                <TopicIcon icon={selectedTopic?.icon} size={isTablet ? 22 : 18} color={selectedTopic?.color ?? Colors.textPrimary} />
                 <Text style={[styles.topicSelectorText, isTablet && styles.topicSelectorTextTablet]}>
                   {selectedTopic?.name}
                 </Text>
@@ -642,7 +641,7 @@ const RecordScreen: React.FC = () => {
                       { backgroundColor: topic.color + '30' },
                     ]}
                   >
-                    <Text style={{ fontSize: isTablet ? 20 : 16 }}>{topic.icon}</Text>
+                    <TopicIcon icon={topic.icon} size={isTablet ? 20 : 16} color={topic.color} />
                   </View>
                   <Text style={[styles.topicItemName, isTablet && styles.topicItemNameTablet]}>
                     {topic.name}
