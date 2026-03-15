@@ -35,10 +35,7 @@ yarn-error.*
 .env*.local
 .env
 
-# Firebase / Google config (API keys, project IDs - asla commit etmeyin)
-GoogleService-Info.plist
-**/GoogleService-Info.plist
-google-services.json
+# Firebase / Google config (google-services.json - Android; plist root'ta kalır, EAS için commit edilmeli)
 **/google-services.json
 
 # Firebase rules (proje yapısı ve güvenlik kuralları - repo'da tutulmamalı)
