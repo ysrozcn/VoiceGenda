@@ -9,7 +9,7 @@
     "icon": "./assets/icon.png",
     "splash": {
       "resizeMode": "contain",
-      "backgroundColor": "#1a1a2e",
+      "backgroundColor": "#0C1120",
       "image": "./assets/icon.png"
     },
     "ios": {
@@ -51,7 +51,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1a1a2e",
+          "backgroundColor": "#0C1120",
           "image": "./assets/icon.png",
           "imageWidth": 120
         }

@@ -39,7 +39,10 @@ const HomeScreen: React.FC = () => {
     return (
       <TouchableOpacity
         key={note.id}
-        style={styles.noteCard}
+        style={[
+          styles.noteCard,
+          note.summary && { borderLeftWidth: 3, borderLeftColor: Colors.accent },
+        ]}
         onPress={() => navigation.navigate('NoteDetail', { noteId: note.id })}
         activeOpacity={0.7}
       >
@@ -235,10 +238,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary + '15',
     borderColor: Colors.primary + '50',
     borderWidth: 2,
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.accent,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
     elevation: 4,
   },
   premiumBannerTextContainer: {
@@ -296,14 +301,14 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.accent,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: Colors.primary,
+    shadowColor: Colors.accent,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    elevation: 10,
   },
   addButtonTablet: {
     width: 60,
@@ -477,10 +482,15 @@ const styles = StyleSheet.create({
   emptyButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.accent,
     paddingVertical: 14,
     paddingHorizontal: 32,
     borderRadius: 12,
+    shadowColor: Colors.accent,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 8,
   },
   emptyButtonTablet: {
     paddingVertical: 18,

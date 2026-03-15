@@ -362,7 +362,12 @@ const NoteDetailScreen: React.FC = () => {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionButton, isTablet && styles.actionButtonTablet, isGeneratingQuiz && styles.actionButtonDisabled]}
+            style={[
+              styles.actionButton,
+              isTablet && styles.actionButtonTablet,
+              isGeneratingQuiz && styles.actionButtonDisabled,
+              styles.actionButtonHighlight,
+            ]}
             onPress={() => setShowQuizModal(true)}
             disabled={isGeneratingQuiz}
           >
@@ -370,8 +375,8 @@ const NoteDetailScreen: React.FC = () => {
               <ActivityIndicator color={Colors.textPrimary} size={isTablet ? 'large' : 'small'} />
             ) : (
               <>
-                <View style={[styles.actionIconContainer, { backgroundColor: Colors.primary + '20' }]}>
-                  <Ionicons name="help-circle" size={isTablet ? 28 : 24} color={Colors.primary} />
+                <View style={[styles.actionIconContainer, { backgroundColor: Colors.accent + '25' }]}>
+                  <Ionicons name="help-circle" size={isTablet ? 28 : 24} color={Colors.accent} />
                 </View>
                 <View style={styles.actionContent}>
                   <Text style={[styles.actionTitle, isTablet && styles.actionTitleTablet]}>{t('noteDetail.createQuiz')}</Text>
@@ -706,6 +711,12 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 20,
     marginBottom: 16,
+  },
+  actionButtonHighlight: {
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.accent,
+    backgroundColor: Colors.accent + '12',
+    borderColor: Colors.accent + '35',
   },
   actionButtonDisabled: {
     opacity: 0.6,

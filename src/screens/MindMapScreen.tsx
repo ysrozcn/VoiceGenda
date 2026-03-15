@@ -27,14 +27,8 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type RouteProps = RouteProp<RootStackParamList, 'MindMap'>;
 
 const NODE_COLORS = [
-  '#6366f1', // Primary
-  '#f472b6', // Pink
-  '#22d3ee', // Cyan
-  '#a78bfa', // Purple
-  '#34d399', // Green
-  '#fbbf24', // Yellow
-  '#fb7185', // Red
-  '#60a5fa', // Blue
+  '#7A9AB8', // Slate-blue
+  '#6B9B9B', '#7A9A7A', '#C9A86C', '#B88B7A', '#9A8BB8', '#6B8BB8', '#7AB89A',
 ];
 
 const MindMapScreen: React.FC = () => {
@@ -955,7 +949,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   noteConfirmButton: {
-    backgroundColor: '#ec4899',
+    backgroundColor: Colors.accent,
   },
 });
 

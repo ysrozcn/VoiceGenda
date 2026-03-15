@@ -516,11 +516,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addFabGlow: {
-    shadowColor: Colors.accent,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.45,
     shadowRadius: 12,
-    elevation: 8,
+    elevation: 10,
   },
   addFabTablet: {
     width: 56,
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.accent,
     paddingVertical: 16,
     paddingHorizontal: 28,
     borderRadius: 20,
@@ -710,11 +710,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   addButtonGlow: {
-    shadowColor: Colors.primary,
+    shadowColor: Colors.accent,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.5,
     shadowRadius: 12,
-    elevation: 8,
+    elevation: 10,
   },
   addButtonText: {
     fontSize: 16,

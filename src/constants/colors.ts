@@ -1,52 +1,57 @@
+/**
+ * VoiceGenda renk paleti
+ * Tasarım kararı: Arka plan soğuk navy/slate; primary aynı aileden
+ * soft slate-blue — tek hue, düşük doygunluk, ekran tek parça hissi.
+ */
 export const Colors = {
-  // Ana renkler
-  primary: '#6366f1',
-  primaryLight: '#818cf8',
-  primaryDark: '#4f46e5',
-  
-  // Arka plan renkleri
-  background: '#0f0f23',
-  backgroundSecondary: '#1a1a2e',
-  backgroundTertiary: '#252542',
-  
-  // Metin renkleri
-  textPrimary: '#ffffff',
-  textSecondary: '#a0a0b2',
-  textMuted: '#6b6b80',
-  
-  // Aksan renkler
-  accent: '#f472b6',
-  accentSecondary: '#22d3ee',
-  
+  // Ana renk: Soft slate-blue — navy ile aynı mavi ailesi, göz yormayan
+  primary: '#5B7A9E',
+  primaryLight: '#7A9AB8',
+  primaryDark: '#4A6A8A',
+
+  // Arka plan: Deep navy / slate — göz yormayan, premium koyu mod (saturasyon düşük)
+  background: '#0C1120',
+  backgroundSecondary: '#111827',
+  backgroundTertiary: '#1E293B',
+
+  // Metin: Yüksek kontrast, okunabilirlik (WCAG)
+  textPrimary: '#F8FAFC',
+  textSecondary: '#94A3B8',
+  textMuted: '#64748B',
+
+  // Aksan: Amber — etkileşim ve “çağrı” vurgusu (öğrenme arayüzlerinde önerilen sıcak ton)
+  accent: '#F59E0B',
+  accentSecondary: '#38BDF8',
+
   // Durum renkleri
-  success: '#10b981',
-  warning: '#f59e0b',
-  error: '#ef4444',
-  info: '#3b82f6',
-  
-  // Başlık renkleri
+  success: '#22C55E',
+  warning: '#EAB308',
+  error: '#EF4444',
+  info: '#3B82F6',
+
+  // Kategori renkleri — primary ailesi + birkaç canlı ton (kartlarda ilgi çekici)
   topicColors: [
-    '#f472b6', // Pembe
-    '#22d3ee', // Cyan
-    '#a78bfa', // Mor
-    '#34d399', // Yeşil
-    '#fbbf24', // Sarı
-    '#fb7185', // Kırmızı
-    '#60a5fa', // Mavi
-    '#f97316', // Turuncu
+    '#7A9AB8', // Slate-blue açık
+    '#6B9B9B', // Dusty teal
+    '#38BDF8', // Sky (canlı)
+    '#22C55E', // Yeşil (canlı)
+    '#C9A86C', // Soft gold
+    '#F59E0B', // Amber (canlı)
+    '#6B8BB8', // Blue
+    '#7AB89A', // Sage
   ],
-  
-  // Gradyanlar
+
+  // Gradyanlar — slate-blue
   gradients: {
-    primary: ['#6366f1', '#8b5cf6'],
-    accent: ['#f472b6', '#ec4899'],
-    dark: ['#1a1a2e', '#0f0f23'],
+    primary: ['#5B7A9E', '#7A9AB8'],
+    accent: ['#F59E0B', '#EAB308'],
+    dark: ['#111827', '#0C1120'],
   },
-  
-  // Kenarlık
-  border: '#2a2a42',
-  borderLight: '#3a3a52',
-  
+
+  // Kenarlık — slate ile uyumlu
+  border: '#334155',
+  borderLight: '#475569',
+
   // Overlay
   overlay: 'rgba(0, 0, 0, 0.5)',
   overlayLight: 'rgba(0, 0, 0, 0.3)',

@@ -48,7 +48,7 @@ interface TabIconProps {
 }
 
 const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, label, isTablet, badgeIcon, badgeColor }) => (
-  <View style={[styles.tabIconContainer, isTablet && styles.tabIconContainerTablet]}>
+  <View style={[styles.tabIconContainer, isTablet && styles.tabIconContainerTablet, focused && styles.tabIconContainerFocused]}>
     <View>
       <Ionicons
         name={focused ? iconNameFocused : iconName}
@@ -71,6 +71,7 @@ const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, l
     >
       {label}
     </Text>
+    {focused && <View style={styles.tabIndicator} />}
   </View>
 );
 
@@ -317,6 +318,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 60,
+  },
+  tabIconContainerFocused: {
+    backgroundColor: Colors.primary + '14',
+    borderRadius: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+  },
+  tabIndicator: {
+    position: 'absolute',
+    bottom: -10,
+    left: '50%',
+    marginLeft: -12,
+    width: 24,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: Colors.primary,
   },
   tabIconContainerTablet: {
     flexDirection: 'row',

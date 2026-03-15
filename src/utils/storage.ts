@@ -184,7 +184,7 @@ export const getDefaultTopics = (): Topic[] => [
   {
     id: 'general',
     name: 'Genel',
-    color: '#6366f1',
+    color: '#5B7A9E',
     icon: 'document-text',
     createdAt: new Date(),
     noteCount: 0,
@@ -192,7 +192,7 @@ export const getDefaultTopics = (): Topic[] => [
   {
     id: 'study',
     name: 'Ders Notları',
-    color: '#22d3ee',
+    color: '#38BDF8',
     icon: 'book',
     createdAt: new Date(),
     noteCount: 0,
@@ -200,7 +200,7 @@ export const getDefaultTopics = (): Topic[] => [
   {
     id: 'work',
     name: 'İş',
-    color: '#f472b6',
+    color: '#F59E0B',
     icon: 'briefcase',
     createdAt: new Date(),
     noteCount: 0,
@@ -208,7 +208,7 @@ export const getDefaultTopics = (): Topic[] => [
   {
     id: 'ideas',
     name: 'Fikirler',
-    color: '#fbbf24',
+    color: '#22C55E',
     icon: 'bulb',
     createdAt: new Date(),
     noteCount: 0,

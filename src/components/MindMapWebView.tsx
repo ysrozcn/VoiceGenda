@@ -27,7 +27,7 @@ const getMindMapHTML = (t: MindMapHTMLTranslations) => `
     html, body {
       width: 100%; height: 100%;
       overflow: hidden;
-      background: #0a0a1a;
+      background: #0C1120;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       touch-action: none;
       -webkit-user-select: none;
@@ -84,47 +84,47 @@ const getMindMapHTML = (t: MindMapHTMLTranslations) => `
     }
     
     .node-root {
-      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      background: linear-gradient(135deg, #5B7A9E, #7A9AB8);
       color: #fff;
       font-size: 18px;
       font-weight: 700;
       padding: 20px 32px;
       border-radius: 20px;
       max-width: 260px;
-      box-shadow: 0 8px 40px rgba(99, 102, 241, 0.5);
+      box-shadow: 0 8px 40px rgba(91, 122, 158, 0.4);
     }
     
     .node-main {
-      background: linear-gradient(135deg, #1e1e3f, #2a2a5a);
+      background: linear-gradient(135deg, #1E293B, #334155);
       color: #fff;
-      border: 2px solid #6366f1;
+      border: 2px solid #5B7A9E;
       font-weight: 600;
       box-shadow: 0 4px 20px rgba(0,0,0,0.3);
     }
     
     .node-sub {
-      background: #1a1a35;
-      color: #c4c4dc;
-      border: 1px solid #404060;
+      background: #1E293B;
+      color: #94A3B8;
+      border: 1px solid #334155;
     }
     
     .node-detail {
-      background: #151528;
-      color: #8888a8;
-      border: 1px dashed #353555;
+      background: #111827;
+      color: #64748B;
+      border: 1px dashed #475569;
       font-size: 13px;
       padding: 10px 16px;
     }
     
     .node-note {
-      background: linear-gradient(135deg, #ec4899, #f472b6);
+      background: linear-gradient(135deg, #F59E0B, #EAB308);
       color: #fff;
       font-size: 13px;
       padding: 12px 16px;
       border-radius: 10px;
       font-style: italic;
       max-width: 220px;
-      box-shadow: 0 4px 20px rgba(236, 72, 153, 0.4);
+      box-shadow: 0 4px 20px rgba(245, 158, 11, 0.4);
     }
     
     .node-badge {
@@ -132,13 +132,13 @@ const getMindMapHTML = (t: MindMapHTMLTranslations) => `
       top: -8px;
       right: -8px;
       width: 20px; height: 20px;
-      background: #f472b6;
+      background: #F59E0B;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 11px;
-      border: 2px solid #0a0a1a;
+      border: 2px solid #0C1120;
       color: #fff;
     }
     .node-badge svg { width: 12px; height: 12px; flex-shrink: 0; fill: currentColor; }
@@ -149,13 +149,13 @@ const getMindMapHTML = (t: MindMapHTMLTranslations) => `
       fill: none;
     }
     
-    .edge-main { stroke: #6366f1; stroke-width: 3; }
-    .edge-sub { stroke: #505080; stroke-width: 2; }
-    .edge-detail { stroke: #404060; stroke-width: 1.5; stroke-dasharray: 6 4; }
-    .edge-custom { stroke: #22d3ee; stroke-width: 2.5; }
-    .edge-temp { stroke: #f472b6; stroke-width: 2; stroke-dasharray: 8 4; opacity: 0.8; }
+    .edge-main { stroke: #5B7A9E; stroke-width: 3; }
+    .edge-sub { stroke: #475569; stroke-width: 2; }
+    .edge-detail { stroke: #334155; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .edge-custom { stroke: #38BDF8; stroke-width: 2.5; }
+    .edge-temp { stroke: #F59E0B; stroke-width: 2; stroke-dasharray: 8 4; opacity: 0.8; }
     
-    .arrow-marker { fill: #22d3ee; }
+    .arrow-marker { fill: #38BDF8; }
     
     /* Toolbar */
     #toolbar {
@@ -165,10 +165,10 @@ const getMindMapHTML = (t: MindMapHTMLTranslations) => `
       transform: translateX(-50%);
       display: flex;
       gap: 4px;
-      background: rgba(20, 20, 40, 0.95);
+      background: rgba(17, 24, 39, 0.95);
       padding: 10px 16px;
       border-radius: 28px;
-      border: 1px solid #303050;
+      border: 1px solid #334155;
       box-shadow: 0 8px 32px rgba(0,0,0,0.5);
       z-index: 1000;
       width: 80%;
@@ -178,7 +178,7 @@ const getMindMapHTML = (t: MindMapHTMLTranslations) => `
       width: 48px; height: 48px;
       border-radius: 24px;
       border: none;
-      background: #252545;
+      background: #1E293B;
       color: #fff;
       font-size: 20px;
       display: flex;
@@ -188,14 +188,14 @@ const getMindMapHTML = (t: MindMapHTMLTranslations) => `
       transition: all 0.2s;
     }
     
-    .tb-btn:hover { background: #353565; transform: scale(1.05); }
-    .tb-btn.active { background: #6366f1; }
+    .tb-btn:hover { background: #334155; transform: scale(1.05); }
+    .tb-btn.active { background: #5B7A9E; }
     .tb-btn.locked { background: #f59e0b; }
     .tb-btn svg { width: 24px; height: 24px; fill: currentColor; }
     
     .tb-divider {
       width: 1px;
-      background: #404060;
+      background: #334155;
       margin: 8px 4px;
     }
     
@@ -803,7 +803,7 @@ const MindMapWebView: React.FC<MindMapWebViewProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a1a',
+    backgroundColor: '#0C1120',
   },
   webview: {
     flex: 1,
