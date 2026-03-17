@@ -3,7 +3,7 @@
     "name": "VoiceGenda",
     "slug": "voicegenda",
     "scheme": "voicegenda",
-    "version": "1.0.13",
+    "version": "1.0.14",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -47,6 +47,7 @@
       "package": "com.voicebook.app"
     },
     "plugins": [
+      "@react-native-google-signin/google-signin",
       [
         "expo-splash-screen",
         {

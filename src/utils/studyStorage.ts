@@ -61,16 +61,7 @@ export const saveStudyDocuments = async (
     JSON.stringify(documents)
   );
 
-  const currentIds = new Set(documents.map((d) => d.id));
-  const existing = await safeFirestoreOp(
-    () => loadStudyDocumentsFromFirestore(userId),
-    []
-  );
-  for (const d of existing) {
-    if (!currentIds.has(d.id)) {
-      await safeFirestoreOp(() => deleteStudyDocumentFromFirestore(userId, d.id), undefined);
-    }
-  }
+  // Sadece upsert — silme işlemi çağıran tarafın deleteStudyDocumentFromFirestore çağrısıyla yapılır.
   for (const d of documents) {
     await safeFirestoreOp(() => saveStudyDocumentToFirestore(userId, d), undefined);
   }

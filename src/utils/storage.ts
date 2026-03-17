@@ -37,9 +37,9 @@ const isFirebasePermissionError = (error: any): boolean => {
 const safeFirestoreOp = async <T>(op: () => Promise<T>, fallback: T): Promise<T> => {
   try {
     return await op();
-  } catch (error) {
-    if (!isFirebasePermissionError(error)) {
-      console.warn('[Storage] Firestore op failed:', error);
+  } catch (error: any) {
+    if (__DEV__) {
+      console.error('[Storage] Firestore op HATA:', error?.code, error?.message, error);
     }
     return fallback;
   }
@@ -59,17 +59,9 @@ export const saveNotes = async (
 
   if (!userId) return;
 
-  // Firestore'a sync: yeni/güncellenen notları upsert et, silinen notları Firestore'dan kaldır
-  const currentIds = new Set(notes.map((n) => n.id));
-  const existingFirestore = await safeFirestoreOp(
-    () => loadNotesFromFirestore(userId),
-    [] as VoiceNote[]
-  );
-  for (const n of existingFirestore) {
-    if (!currentIds.has(n.id)) {
-      await safeFirestoreOp(() => deleteNoteFromFirestore(userId, n.id), undefined);
-    }
-  }
+  // Firestore'a sadece upsert: mevcut notları kaydet/güncelle.
+  // Silme işlemi yalnızca deleteNote → deleteNoteFromFirestore ile yapılır.
+  // (Eski "önce Firestore'u çek, eksikleri sil" yaklaşımı race condition'a yol açıyordu.)
   for (const n of notes) {
     await safeFirestoreOp(() => saveNoteToFirestore(userId, n), undefined);
   }
@@ -102,6 +94,9 @@ export const loadNotes = async (userId?: string): Promise<VoiceNote[]> => {
       () => loadNotesFromFirestore(userId),
       null as VoiceNote[] | null
     );
+    if (__DEV__) {
+      console.log(`[Storage] loadNotes Firestore sonuç: ${firestoreNotes === null ? 'HATA/null' : firestoreNotes.length + ' not'}`);
+    }
     if (firestoreNotes && firestoreNotes.length > 0) {
       // AsyncStorage'ı da güncelle (cache)
       await AsyncStorage.setItem(getNotesKey(userId), JSON.stringify(firestoreNotes)).catch(() => {});
@@ -137,6 +132,33 @@ export const loadNotes = async (userId?: string): Promise<VoiceNote[]> => {
     console.error('Notlar yüklenirken hata:', error);
   }
   return [];
+};
+
+/**
+ * Firestore'dan notları zorla yükle (timeout yok, background refresh için kullanılır).
+ * Cache'e de yazar. Başarısız olursa null döner.
+ */
+export const refreshNotesFromFirestore = async (userId: string): Promise<VoiceNote[] | null> => {
+  try {
+    const notes = await loadNotesFromFirestore(userId);
+    await AsyncStorage.setItem(getNotesKey(userId), JSON.stringify(notes)).catch(() => {});
+    return notes;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Firestore'dan quizleri zorla yükle (timeout yok, background refresh için kullanılır).
+ */
+export const refreshQuizzesFromFirestore = async (userId: string): Promise<Quiz[] | null> => {
+  try {
+    const quizzes = await loadQuizzesFromFirestore(userId);
+    await AsyncStorage.setItem(getQuizzesKey(userId), JSON.stringify(quizzes)).catch(() => {});
+    return quizzes;
+  } catch {
+    return null;
+  }
 };
 
 // ─── Topics ──────────────────────────────────────────────────────────────────
@@ -229,16 +251,7 @@ export const saveQuizzes = async (
 
   if (!userId) return;
 
-  const currentIds = new Set(quizzes.map((q) => q.id));
-  const existingFirestore = await safeFirestoreOp(
-    () => loadQuizzesFromFirestore(userId),
-    [] as Quiz[]
-  );
-  for (const q of existingFirestore) {
-    if (!currentIds.has(q.id)) {
-      await safeFirestoreOp(() => deleteQuizFromFirestore(userId, q.id), undefined);
-    }
-  }
+  // Sadece upsert — silme işlemi deleteQuiz → deleteQuizFromFirestore üzerinden yapılır.
   for (const q of quizzes) {
     await safeFirestoreOp(() => saveQuizToFirestore(userId, q), undefined);
   }

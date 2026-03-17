@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback, ReactNode } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import { VoiceNote, Topic, Quiz, AppState } from '../types';
 import {
@@ -8,6 +8,8 @@ import {
   saveTopics,
   loadQuizzes,
   saveQuizzes,
+  refreshNotesFromFirestore,
+  refreshQuizzesFromFirestore,
 } from '../utils/storage';
 import { useAuth } from './AuthContext';
 import { syncUserNoteIds, deleteNoteFromFirestore, deleteQuizFromFirestore } from '../services/userService';
@@ -17,6 +19,8 @@ type AppAction =
   | { type: 'SET_LOADING'; payload: boolean }
   | { type: 'SET_PERMISSIONS'; payload: boolean }
   | { type: 'LOAD_DATA'; payload: { notes: VoiceNote[]; topics: Topic[]; quizzes: Quiz[] } }
+  | { type: 'SET_NOTES'; payload: VoiceNote[] }
+  | { type: 'SET_QUIZZES'; payload: Quiz[] }
   | { type: 'ADD_NOTE'; payload: VoiceNote }
   | { type: 'UPDATE_NOTE'; payload: VoiceNote }
   | { type: 'DELETE_NOTE'; payload: string }
@@ -48,6 +52,10 @@ const appReducer = (state: AppState, action: AppAction): AppState => {
         quizzes: action.payload.quizzes,
         isLoading: false,
       };
+    case 'SET_NOTES':
+      return { ...state, notes: action.payload };
+    case 'SET_QUIZZES':
+      return { ...state, quizzes: action.payload };
     case 'ADD_NOTE':
       return { ...state, notes: [action.payload, ...state.notes] };
     case 'UPDATE_NOTE':
@@ -102,6 +110,7 @@ interface AppContextType {
   getNotesByTopic: (topicId: string) => VoiceNote[];
   getTopicById: (topicId: string) => Topic | undefined;
   getQuizzesByNote: (noteId: string) => Quiz[];
+  refreshNotes: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -136,6 +145,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           dispatch({ type: 'LOAD_DATA', payload: { notes, topics, quizzes } });
           if (notes.length > 0) {
             syncUserNoteIds(userId, notes.map((n) => n.id)).catch(() => {});
+          }
+
+          // Timeout nedeniyle boş geldiyse arka planda Firestore'dan tekrar dene.
+          // SET_NOTES / SET_QUIZZES kullanıyoruz — diğer slice'ları etkilemez.
+          if (notes.length === 0) {
+            refreshNotesFromFirestore(userId)
+              .then((bgNotes) => {
+                if (!cancelled && bgNotes && bgNotes.length > 0) {
+                  dispatch({ type: 'SET_NOTES', payload: bgNotes });
+                  syncUserNoteIds(userId, bgNotes.map((n) => n.id)).catch(() => {});
+                }
+              })
+              .catch(() => {});
+          }
+          if (quizzes.length === 0) {
+            refreshQuizzesFromFirestore(userId)
+              .then((bgQuizzes) => {
+                if (!cancelled && bgQuizzes && bgQuizzes.length > 0) {
+                  dispatch({ type: 'SET_QUIZZES', payload: bgQuizzes });
+                }
+              })
+              .catch(() => {});
           }
         }
       } catch (error) {
@@ -264,6 +295,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (userId) deleteQuizFromFirestore(userId, quizId).catch(() => {});
   };
 
+  // Firestore'dan notları yenile (useFocusEffect ile çağrılır).
+  // useCallback + [userId] dep → fonksiyon referansı sadece userId değişince yenilenir,
+  // stale closure veya sonsuz döngü riski yok.
+  const refreshNotes = useCallback(async () => {
+    if (!userId) return;
+    const bgNotes = await refreshNotesFromFirestore(userId);
+    if (bgNotes && bgNotes.length > 0) {
+      dispatch({ type: 'SET_NOTES', payload: bgNotes });
+      syncUserNoteIds(userId, bgNotes.map((n) => n.id)).catch(() => {});
+    }
+  }, [userId]);
+
   // Yardımcı fonksiyonlar
   const getNotesByTopic = (topicId: string) =>
     state.notes.filter((note) => note.topicId === topicId);
@@ -290,6 +333,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         getNotesByTopic,
         getTopicById,
         getQuizzesByNote,
+        refreshNotes,
       }}
     >
       {children}

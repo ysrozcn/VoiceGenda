@@ -116,6 +116,9 @@ export async function loadNotesFromFirestore(userId: string): Promise<VoiceNote[
   const ref = collection(db, 'users', userId, 'notes');
   const q = query(ref, orderBy('createdAt', 'desc'));
   const snapshot = await getDocs(q);
+  if (__DEV__) {
+    console.log(`[Firestore] loadNotesFromFirestore(${userId}): ${snapshot.docs.length} not bulundu`);
+  }
   return snapshot.docs.map((d) => {
     const data = d.data();
     return {

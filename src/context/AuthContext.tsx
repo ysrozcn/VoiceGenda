@@ -31,7 +31,7 @@ try {
   const webClientId = GOOGLE_WEB_CLIENT_ID || '';
   const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '';
   
-  // iOS: googleServicesFile veya iosClientId gerekli; yoksa configure etme (crash önlenir)
+  // iOS: iosClientId = GoogleService-Info.plist'teki CLIENT_ID (reversed değil)
   const canConfigure =
     webClientId &&
     (Platform.OS !== 'ios' || !!iosClientId);

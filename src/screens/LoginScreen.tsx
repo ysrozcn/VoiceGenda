@@ -261,6 +261,7 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: 40,
+    marginTop: 40,
   },
   logoContainer: {
     width: 80,
@@ -407,8 +408,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.accentSecondary + '35',
     borderRadius: 14,
-    padding: 14,
-    marginTop: 8,
+    padding: 8,
+    marginTop: 4,
     gap: 10,
     alignItems: 'flex-start',
   },

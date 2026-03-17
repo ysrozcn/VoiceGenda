@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useCallback, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   View,
@@ -10,8 +10,9 @@ import {
   Dimensions,
   useWindowDimensions,
   Image,
+  Animated,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
@@ -26,10 +27,55 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const HomeScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<NavigationProp>();
-  const { state, getTopicById } = useApp();
+  const { state, getTopicById, refreshNotes } = useApp();
   const { isPremium, isStudyBuddyPremium } = usePremium();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
+
+  const [refreshing, setRefreshing] = useState(false);
+  const spinAnim = useRef(new Animated.Value(0)).current;
+  const spinLoop = useRef<Animated.CompositeAnimation | null>(null);
+
+  const startSpin = useCallback(() => {
+    spinAnim.setValue(0);
+    spinLoop.current = Animated.loop(
+      Animated.timing(spinAnim, {
+        toValue: 1,
+        duration: 700,
+        useNativeDriver: true,
+      })
+    );
+    spinLoop.current.start();
+  }, [spinAnim]);
+
+  const stopSpin = useCallback(() => {
+    spinLoop.current?.stop();
+    spinAnim.setValue(0);
+  }, [spinAnim]);
+
+  const handleRefresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    startSpin();
+    try {
+      await refreshNotes();
+    } finally {
+      stopSpin();
+      setRefreshing(false);
+    }
+  }, [refreshing, refreshNotes, startSpin, stopSpin]);
+
+  const spin = spinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  // Ekrana her dönüşte Firestore'dan güncelle (çok cihaz desteği)
+  useFocusEffect(
+    useCallback(() => {
+      refreshNotes();
+    }, [refreshNotes])
+  );
 
   const dayGroups = useMemo(() => groupNotesByDay(state.notes), [state.notes]);
 
@@ -98,12 +144,28 @@ const HomeScreen: React.FC = () => {
           </View>
           <Text style={[styles.title, isTablet && styles.titleTablet]}>{t('home.title')}</Text>
         </View>
-        <TouchableOpacity
-          style={[styles.addButton, isTablet && styles.addButtonTablet]}
-          onPress={() => navigation.navigate('Record')}
-        >
-          <Ionicons name="add" size={isTablet ? 32 : 28} color={Colors.textPrimary} />
-        </TouchableOpacity>
+        <View style={styles.headerButtons}>
+          <TouchableOpacity
+            style={[styles.refreshButton, isTablet && styles.refreshButtonTablet]}
+            onPress={handleRefresh}
+            disabled={refreshing}
+            activeOpacity={0.7}
+          >
+            <Animated.View style={{ transform: [{ rotate: spin }] }}>
+              <Ionicons
+                name="refresh"
+                size={isTablet ? 24 : 20}
+                color={refreshing ? Colors.primary : Colors.textSecondary}
+              />
+            </Animated.View>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.addButton, isTablet && styles.addButtonTablet]}
+            onPress={() => navigation.navigate('Record')}
+          >
+            <Ionicons name="add" size={isTablet ? 32 : 28} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Stats */}
@@ -296,6 +358,26 @@ const styles = StyleSheet.create({
   },
   titleTablet: {
     fontSize: 36,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  refreshButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.backgroundSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  refreshButtonTablet: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
   },
   addButton: {
     width: 50,
