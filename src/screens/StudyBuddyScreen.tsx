@@ -320,7 +320,6 @@ const StudyBuddyScreen: React.FC = () => {
           <View style={styles.freeTrialContent}>
             <Ionicons name="gift" size={20} color={Colors.success} />
             <View style={styles.freeTrialTextRow}>
-              <Ionicons name="book" size={16} color={Colors.success} style={{ marginRight: 6 }} />
               <Text style={styles.freeTrialText}>
                 {t('studyBuddy.trialRemaining', { count: Math.max(0, 1 - (usage.studyBuddySessions || 0)) })}
               </Text>

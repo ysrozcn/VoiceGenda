@@ -79,7 +79,7 @@
             }
           },
           "android": {
-            "minSdkVersion": 23
+            "minSdkVersion": 24
           }
         }
       ],
@@ -88,7 +88,9 @@
     "extra": {
       "eas": {
         "projectId": "ff3b755a-5b34-42ef-a82c-153ef2fa2393"
-      }
+      },
+      "privacyPolicyUrl": "",
+      "termsOfUseUrl": ""
     },
     "owner": "yasirozcan5454"
   }

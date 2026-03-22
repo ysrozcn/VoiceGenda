@@ -14,10 +14,12 @@ import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
+import { SubscriptionLegalFooter } from '../components/SubscriptionLegalFooter';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
 import { setUserStudyBuddyPremium, getUserStudyBuddyStatus, getExpiresAtFromProductId } from '../services/premiumService';
 import { iapService } from '../services/iapService';
+import { formatMonthlyEquivalentYearly } from '../utils/subscriptionDisplay';
 
 interface SubscriptionProduct {
   productId: string;
@@ -244,6 +246,7 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
           <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
             <Text style={styles.backButtonText}>Geri Dön</Text>
           </TouchableOpacity>
+          <SubscriptionLegalFooter containerStyle={styles.legalFooterPremium} />
         </View>
       </ScrollView>
     );
@@ -278,6 +281,7 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
       {products.map((product) => {
         const isYearly = product.productId.includes('Yearly');
         const isPurchasing = purchasing === product.productId;
+        const fallbackName = `${isYearly ? t('subscription.yearly') : t('subscription.monthly')} StudyBuddy`;
         return (
           <TouchableOpacity
             key={product.productId}
@@ -285,15 +289,32 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
             onPress={() => handlePurchase(product.productId)}
             disabled={isPurchasing}
           >
+            <Text style={styles.iapProductCaption}>{t('subscription.iapProductTitle')}</Text>
             <Text style={styles.planName}>
-              {isYearly ? t('subscription.yearly') : t('subscription.monthly')} StudyBuddy
+              {product.title?.trim() ? product.title : fallbackName}
             </Text>
+            <Text style={styles.subscriptionPeriodLine}>
+              {t('subscription.subscriptionDuration')}:{' '}
+              {isYearly ? t('subscription.periodOneYear') : t('subscription.periodOneMonth')}
+            </Text>
+            {!!product.description?.trim() && (
+              <Text style={styles.subscriptionDescription} numberOfLines={4}>
+                {product.description}
+              </Text>
+            )}
             <View style={styles.priceRow}>
               <Text style={styles.price}>{product.localizedPrice}</Text>
               <Text style={styles.pricePeriod}>
                 /{isYearly ? t('subscription.perYear') : t('subscription.perMonth')}
               </Text>
             </View>
+            {isYearly && formatMonthlyEquivalentYearly(product) ? (
+              <Text style={styles.equivMonthlyPrice}>
+                {t('subscription.billedAnnuallyEquiv', {
+                  price: formatMonthlyEquivalentYearly(product),
+                })}
+              </Text>
+            ) : null}
             <TouchableOpacity
               style={[styles.purchaseBtn, isPurchasing && styles.purchaseBtnDisabled]}
               disabled={isPurchasing}
@@ -315,6 +336,8 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
         <Ionicons name="refresh-outline" size={16} color={Colors.textSecondary} />
         <Text style={styles.restoreBtnText}>{t('subscription.restorePurchases')}</Text>
       </TouchableOpacity>
+
+      <SubscriptionLegalFooter containerStyle={styles.legalFooter} />
     </ScrollView>
   );
 };
@@ -379,16 +402,40 @@ const styles = StyleSheet.create({
   planCardFeatured: {
     borderColor: Colors.accent,
   },
+  iapProductCaption: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
   planName: {
     fontSize: 20,
     fontWeight: '700',
     color: Colors.textPrimary,
     marginBottom: 8,
   },
+  subscriptionPeriodLine: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    marginBottom: 8,
+  },
+  subscriptionDescription: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  equivMonthlyPrice: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginBottom: 16,
+  },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginBottom: 20,
+    marginBottom: 8,
   },
   price: {
     fontSize: 28,
@@ -424,6 +471,13 @@ const styles = StyleSheet.create({
   restoreBtnText: {
     fontSize: 14,
     color: Colors.textSecondary,
+  },
+  legalFooter: {
+    marginTop: 16,
+  },
+  legalFooterPremium: {
+    marginTop: 24,
+    paddingHorizontal: 4,
   },
   premiumCard: {
     backgroundColor: Colors.backgroundSecondary,

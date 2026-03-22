@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   View,
@@ -12,6 +12,12 @@ import {
   ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
+import {
+  AppleAuthenticationButton,
+  AppleAuthenticationButtonType,
+  AppleAuthenticationButtonStyle,
+} from 'expo-apple-authentication';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -32,6 +38,19 @@ const LoginScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [appleAuthAvailable, setAppleAuthAvailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (Platform.OS === 'ios') {
+      AppleAuthentication.isAvailableAsync().then((ok) => {
+        if (active) setAppleAuthAvailable(ok);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const validateForm = () => {
     if (!email.trim()) {
@@ -70,13 +89,15 @@ const LoginScreen: React.FC = () => {
     }
   };
 
-  const handleAppleLogin = async () => {
-    try {
-      clearError();
-      await signInWithApple();
-    } catch (err) {
-      // Error is handled by AuthContext
-    }
+  const handleAppleLogin = () => {
+    void (async () => {
+      try {
+        clearError();
+        await signInWithApple();
+      } catch (err) {
+        // Error is handled by AuthContext
+      }
+    })();
   };
 
   const displayError = localError || error;
@@ -192,28 +213,42 @@ const LoginScreen: React.FC = () => {
               <View style={styles.dividerLine} />
             </View>
 
-            {/* Social Login Buttons */}
+            {/* Social Login: Apple first on iOS (App Store guideline), then Google */}
+            {Platform.OS === 'ios' && appleAuthAvailable ? (
+              <View
+                style={[loading && styles.socialAuthDisabled]}
+                pointerEvents={loading ? 'none' : 'auto'}
+              >
+                <AppleAuthenticationButton
+                  buttonType={AppleAuthenticationButtonType.SIGN_IN}
+                  buttonStyle={AppleAuthenticationButtonStyle.WHITE}
+                  cornerRadius={12}
+                  style={styles.appleAuthButton}
+                  onPress={handleAppleLogin}
+                />
+              </View>
+            ) : null}
+
             <TouchableOpacity
-              style={[styles.button, styles.socialButton, styles.googleButton]}
+              style={[
+                styles.button,
+                styles.socialButton,
+                styles.googleButton,
+                Platform.OS === 'ios' && styles.googleButtonLight,
+              ]}
               onPress={handleGoogleLogin}
               disabled={loading}
             >
               <Ionicons name="logo-google" size={20} color="#DB4437" />
-              <Text style={styles.socialButtonText}>{t('auth.continueWithGoogle')}</Text>
-            </TouchableOpacity>
-
-            {Platform.OS === 'ios' && (
-              <TouchableOpacity
-                style={[styles.button, styles.socialButton, styles.appleButton]}
-                onPress={handleAppleLogin}
-                disabled={loading}
+              <Text
+                style={[
+                  styles.socialButtonText,
+                  Platform.OS === 'ios' && styles.googleButtonTextLight,
+                ]}
               >
-                <Ionicons name="logo-apple" size={20} color={Colors.textPrimary} />
-                <Text style={[styles.socialButtonText, styles.appleButtonText]}>
-                  {t('auth.continueWithApple')}
-                </Text>
-              </TouchableOpacity>
-            )}
+                {t('auth.continueWithGoogle')}
+              </Text>
+            </TouchableOpacity>
 
             {/* Data Storage Notice */}
             <View style={styles.dataNotice}>
@@ -376,17 +411,27 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   googleButton: {},
-  appleButton: {
-    backgroundColor: Colors.textPrimary,
+  /** iOS: Apple WHITE ile aynı “açık dolgu” sosyal buton hiyerarşisi (HIG eşdeğer seçenek). */
+  googleButtonLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  googleButtonTextLight: {
+    color: '#1C1C1E',
+  },
+  appleAuthButton: {
+    width: '100%',
+    height: 52,
+    marginBottom: 12,
+  },
+  socialAuthDisabled: {
+    opacity: 0.65,
   },
   socialButtonText: {
     color: Colors.textPrimary,
     fontSize: 16,
     fontWeight: '500',
     marginLeft: 12,
-  },
-  appleButtonText: {
-    color: Colors.background,
   },
   footer: {
     flexDirection: 'row',

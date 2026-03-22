@@ -14,9 +14,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
+import { SubscriptionLegalFooter } from '../components/SubscriptionLegalFooter';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
 import { setUserPremium, setUserStudyBuddyPremium, getUserPremiumStatus, getExpiresAtFromProductId } from '../services/premiumService';
+import { formatMonthlyEquivalentYearly } from '../utils/subscriptionDisplay';
 
 // SubscriptionProduct type'ı (IAP servisinden bağımsız)
 export interface SubscriptionProduct {
@@ -521,6 +523,7 @@ const SubscriptionScreen: React.FC = () => {
           <TouchableOpacity style={styles.restoreButton} onPress={handleRestore}>
             <Text style={styles.restoreButtonText}>{t('subscription.renewSubscription')}</Text>
           </TouchableOpacity>
+          <SubscriptionLegalFooter containerStyle={styles.legalFooterPremium} />
         </View>
       </ScrollView>
     );
@@ -695,9 +698,21 @@ const SubscriptionScreen: React.FC = () => {
                 </View>
 
                 <View style={styles.planHeader}>
+                  <Text style={styles.iapProductCaption}>{t('subscription.iapProductTitle')}</Text>
                   <Text style={[styles.planName, isTablet && styles.planNameTablet]}>
-                    {getPlanName(productId, planType)}
+                    {product?.title?.trim()
+                      ? product.title
+                      : getPlanName(productId, planType)}
                   </Text>
+                  <Text style={styles.subscriptionPeriodLine}>
+                    {t('subscription.subscriptionDuration')}:{' '}
+                    {isYearly ? t('subscription.periodOneYear') : t('subscription.periodOneMonth')}
+                  </Text>
+                  {!!product?.description?.trim() && (
+                    <Text style={styles.subscriptionDescription} numberOfLines={4}>
+                      {product.description}
+                    </Text>
+                  )}
                   <View style={styles.priceContainer}>
                     <Text style={[styles.price, isTablet && styles.priceTablet]}>
                       {product?.localizedPrice ?? t('subscription.loading')}
@@ -706,6 +721,13 @@ const SubscriptionScreen: React.FC = () => {
                       /{planType === 'monthly' ? t('subscription.perMonth') : t('subscription.perYear')}
                     </Text>
                   </View>
+                  {isYearly && formatMonthlyEquivalentYearly(product) ? (
+                    <Text style={styles.equivMonthlyPrice}>
+                      {t('subscription.billedAnnuallyEquiv', {
+                        price: formatMonthlyEquivalentYearly(product),
+                      })}
+                    </Text>
+                  ) : null}
                 </View>
 
                 {/* StudyBuddy içerik bilgisi */}
@@ -788,11 +810,7 @@ const SubscriptionScreen: React.FC = () => {
         <Text style={styles.restoreButtonText}>{t('subscription.restorePurchases')}</Text>
       </TouchableOpacity>
 
-      {/* Terms */}
-      <Text style={styles.termsText}>
-        Abonelik otomatik olarak yenilenir. İptal etmek için App Store veya Google Play
-        ayarlarından aboneliğinizi yönetebilirsiniz.
-      </Text>
+      <SubscriptionLegalFooter />
     </ScrollView>
   );
 };
@@ -872,6 +890,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
     gap: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 12,
+  },
+  legalFooterPremium: {
+    marginTop: 24,
+    paddingHorizontal: 8,
+  },
+  iapProductCaption: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  subscriptionPeriodLine: {
+    fontSize: 14,
+    color: Colors.textSecondary,
+    marginBottom: 8,
+  },
+  subscriptionDescription: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  equivMonthlyPrice: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginTop: 6,
   },
   sectionTitle: {
     fontSize: 22,
@@ -1263,13 +1315,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.textSecondary,
     marginLeft: 8,
-  },
-  termsText: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
-    marginTop: 8,
   },
 });
 

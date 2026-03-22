@@ -7,11 +7,11 @@ import {
   ScrollView,
   TouchableOpacity,
   FlatList,
-  Dimensions,
   useWindowDimensions,
   Image,
   Animated,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -30,7 +30,9 @@ const HomeScreen: React.FC = () => {
   const { state, getTopicById, refreshNotes } = useApp();
   const { isPremium, isStudyBuddyPremium } = usePremium();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isTablet = width >= 768;
+  const emptyScrollBottomPad = 24 + insets.bottom + 72;
 
   const [refreshing, setRefreshing] = useState(false);
   const spinAnim = useRef(new Animated.Value(0)).current;
@@ -134,9 +136,8 @@ const HomeScreen: React.FC = () => {
     </View>
   );
 
-  return (
-    <View style={styles.container}>
-      {/* Header */}
+  const renderHomeTop = () => (
+    <>
       <View style={[styles.header, isTablet && styles.headerTablet]}>
         <View>
           <View style={styles.greetingRow}>
@@ -168,7 +169,6 @@ const HomeScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Stats */}
       <View style={styles.statsContainer}>
         <View style={styles.statCard}>
           <Text style={styles.statNumber}>{state.notes.length}</Text>
@@ -184,10 +184,8 @@ const HomeScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Premium/StudyBuddy Banners */}
       {!isPremium && !isStudyBuddyPremium && (
         <>
-          {/* StudyBuddy Banner - Üstte ve vurgulu */}
           <TouchableOpacity
             style={[styles.premiumBanner, styles.studyBuddyBanner]}
             onPress={() => navigation.navigate('StudyBuddySubscription')}
@@ -205,7 +203,6 @@ const HomeScreen: React.FC = () => {
             <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
           </TouchableOpacity>
 
-          {/* Normal Premium Banner */}
           <TouchableOpacity
             style={styles.premiumBanner}
             onPress={() => navigation.navigate('Subscription')}
@@ -223,7 +220,6 @@ const HomeScreen: React.FC = () => {
         </>
       )}
 
-      {/* Normal Premium ama StudyBuddy yok - StudyBuddy tanıtımı göster */}
       {isPremium && !isStudyBuddyPremium && (
         <TouchableOpacity
           style={[styles.premiumBanner, styles.studyBuddyBanner]}
@@ -242,37 +238,51 @@ const HomeScreen: React.FC = () => {
           <Ionicons name="chevron-forward" size={20} color={Colors.primary} />
         </TouchableOpacity>
       )}
+    </>
+  );
 
-      {/* Notes List */}
+  return (
+    <View style={styles.container}>
       {state.notes.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <View style={styles.emptyMascotContainer}>
-            <Image 
-              source={require('../assets/images/mascot.png')} 
-              style={styles.emptyMascotImage}
-              resizeMode="contain"
-            />
-          </View>
-          <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>{t('home.noNotesYet')}</Text>
-          <Text style={[styles.emptyDescription, isTablet && styles.emptyDescriptionTablet]}>
-            {t('home.noNotesDesc')}
-          </Text>
-          <TouchableOpacity
-            style={[styles.emptyButton, isTablet && styles.emptyButtonTablet]}
-            onPress={() => navigation.navigate('Record')}
-          >
-            <Ionicons name="mic" size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
-            <Text style={[styles.emptyButtonText, isTablet && styles.emptyButtonTextTablet]}>{t('home.startRecording')}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <FlatList
-          data={dayGroups}
-          renderItem={renderDayGroup}
-          keyExtractor={(item) => item.date.toISOString()}
-          contentContainerStyle={styles.listContent}
+        <ScrollView
+          style={styles.emptyScrollView}
+          contentContainerStyle={[styles.emptyScrollContent, { paddingBottom: emptyScrollBottomPad }]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-        />
+        >
+          {renderHomeTop()}
+          <View style={styles.emptyContainer}>
+            <View style={styles.emptyMascotContainer}>
+              <Image
+                source={require('../assets/images/mascot.png')}
+                style={styles.emptyMascotImage}
+                resizeMode="contain"
+              />
+            </View>
+            <Text style={[styles.emptyTitle, isTablet && styles.emptyTitleTablet]}>{t('home.noNotesYet')}</Text>
+            <Text style={[styles.emptyDescription, isTablet && styles.emptyDescriptionTablet]}>
+              {t('home.noNotesDesc')}
+            </Text>
+            <TouchableOpacity
+              style={[styles.emptyButton, isTablet && styles.emptyButtonTablet]}
+              onPress={() => navigation.navigate('Record')}
+            >
+              <Ionicons name="mic" size={isTablet ? 22 : 18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
+              <Text style={[styles.emptyButtonText, isTablet && styles.emptyButtonTextTablet]}>{t('home.startRecording')}</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      ) : (
+        <>
+          {renderHomeTop()}
+          <FlatList
+            data={dayGroups}
+            renderItem={renderDayGroup}
+            keyExtractor={(item) => item.date.toISOString()}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          />
+        </>
       )}
     </View>
   );
@@ -282,6 +292,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  emptyScrollView: {
+    flex: 1,
+  },
+  emptyScrollContent: {
+    flexGrow: 1,
   },
   premiumBanner: {
     flexDirection: 'row',
@@ -521,10 +537,10 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 40,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   emptyMascotContainer: {
     width: 160,
