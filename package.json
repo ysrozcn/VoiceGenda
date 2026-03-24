@@ -33,6 +33,7 @@
     "expo-pdf-text-extract": "^1.0.1",
     "expo-splash-screen": "~31.0.13",
     "expo-status-bar": "~3.0.9",
+    "expo-storekit-subscription-view": "file:./modules/expo-storekit-subscription-view",
     "firebase": "^12.8.0",
     "i18next": "^24.2.3",
     "react": "19.1.0",
@@ -44,6 +45,11 @@
     "react-native-screens": "~4.16.0",
     "react-native-webview": "13.15.0",
     "uuid": "^9.0.1"
+  },
+  "overrides": {
+    "@babel/helper-member-expression-to-functions": "7.28.5",
+    "@babel/helper-replace-supers": "7.28.6",
+    "@babel/helper-create-class-features-plugin": "7.28.6"
   },
   "devDependencies": {
     "@babel/core": "^7.25.0",

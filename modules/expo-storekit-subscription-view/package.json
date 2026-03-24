@@ -1,0 +1,11 @@
+{
+  "name": "expo-storekit-subscription-view",
+  "version": "1.0.0",
+  "description": "Presents StoreKit SubscriptionStoreView on iOS 17+ for App Store subscription compliance.",
+  "main": "src/index.ts",
+  "license": "MIT",
+  "peerDependencies": {
+    "expo": "*",
+    "react-native": "*"
+  }
+}

@@ -3,7 +3,7 @@
     "name": "VoiceGenda",
     "slug": "voicegenda",
     "scheme": "voicegenda",
-    "version": "1.0.14",
+    "version": "1.0.15",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -73,7 +73,7 @@
         {
           "ios": {
             "useFrameworks": "static",
-            "deploymentTarget": "15.1",
+            "deploymentTarget": "17.0",
             "cocoapods": {
               "useFrameworks": "static"
             }

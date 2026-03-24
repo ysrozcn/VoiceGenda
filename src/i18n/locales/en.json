@@ -282,7 +282,10 @@
     "subscriptionDuration": "Subscription length",
     "periodOneMonth": "1 month",
     "periodOneYear": "1 year",
-    "billedAnnuallyEquiv": "About {{price}} per month (billed annually)"
+    "billedAnnuallyEquiv": "About {{price}} per month (billed annually)",
+    "appleSubscriptionStore": "Apple subscription screen",
+    "appleSubscriptionStoreHint": "All plans in one sheet; StudyBuddy appears first. Plan name, duration, price, and Privacy / Terms links are shown by Apple (App Store 3.1.2).",
+    "appleStoreOpenAllSubscriptions": "Open subscriptions"
   },
   "studyBuddy": {
     "title": "StudyBuddy",

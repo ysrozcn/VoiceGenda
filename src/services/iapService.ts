@@ -29,6 +29,12 @@ export const STUDY_BUDDY_SUBSCRIPTION_IDS = {
   ],
 };
 
+/** iOS `SubscriptionStoreView(productIDs:)`: StudyBuddy planları üstte, ardından Premium (Apple dizilimi bu sırayı korur). */
+export const IOS_SUBSCRIPTION_STORE_PRODUCT_IDS_ORDERED: string[] = [
+  ...STUDY_BUDDY_SUBSCRIPTION_IDS.ios,
+  ...SUBSCRIPTION_IDS.ios,
+];
+
 export interface SubscriptionProduct {
   productId: string;
   title: string;

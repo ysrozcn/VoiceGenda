@@ -10,6 +10,7 @@ import {
   Alert,
   useWindowDimensions,
   Image,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
@@ -19,6 +20,15 @@ import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
 import { setUserPremium, setUserStudyBuddyPremium, getUserPremiumStatus, getExpiresAtFromProductId } from '../services/premiumService';
 import { formatMonthlyEquivalentYearly } from '../utils/subscriptionDisplay';
+import {
+  isSubscriptionStoreUISupported,
+  presentSubscriptionStoreUI,
+} from 'expo-storekit-subscription-view';
+import {
+  IOS_SUBSCRIPTION_STORE_PRODUCT_IDS_ORDERED,
+  SUBSCRIPTION_IDS,
+} from '../services/iapService';
+import { getPrivacyPolicyUrl, getTermsOfUseUrl } from '../constants/legalUrls';
 
 // SubscriptionProduct type'ı (IAP servisinden bağımsız)
 export interface SubscriptionProduct {
@@ -161,6 +171,7 @@ const SubscriptionScreen: React.FC = () => {
   const [products, setProducts] = useState<SubscriptionProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
+  const [openingAppleStore, setOpeningAppleStore] = useState(false);
 
   useEffect(() => {
     loadSubscriptions();
@@ -459,6 +470,62 @@ const SubscriptionScreen: React.FC = () => {
     }
   };
 
+  const syncPurchasesFromDeviceSilently = async () => {
+    if (!user?.uid || isExpoGo()) return;
+    try {
+      const service = getIapService();
+      if (!service) return;
+      const purchases = await service.restorePurchases();
+      const allProductIds = [
+        ...STUDY_BUDDY_PRODUCT_IDS,
+        'com.voicebook.app.premium.monthly',
+        'com.voicebook.app.premium.yearly',
+      ];
+      const relevantPurchases = Array.isArray(purchases)
+        ? purchases.filter((p: any) => allProductIds.includes(p.productId))
+        : [];
+      if (relevantPurchases.length === 0) return;
+      const now = Date.now();
+      const validPurchases = relevantPurchases.filter((p: any) => {
+        const txDate = p.transactionDate || p.purchaseDate || 0;
+        const txTime = typeof txDate === 'number' ? txDate : new Date(txDate).getTime();
+        if (!txTime) return true;
+        const productId = p.productId || '';
+        const isYearly = productId.toLowerCase().includes('yearly') || productId.toLowerCase().includes('year');
+        const maxDuration = isYearly ? 365 * 24 * 60 * 60 * 1000 : 35 * 24 * 60 * 60 * 1000;
+        return (now - txTime) < maxDuration;
+      });
+      if (validPurchases.length === 0) return;
+      const sbPurchase = validPurchases.find((p: any) => isStudyBuddyProduct(p.productId));
+      const normalPurchase = validPurchases.find((p: any) => !isStudyBuddyProduct(p.productId));
+      if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
+      if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(normalPurchase.productId));
+      await refreshPremium();
+    } catch (err) {
+      console.warn('[IAP] sync after SubscriptionStoreView:', err);
+    }
+  };
+
+  const handleOpenAppleSubscriptionStore = async (productIds: string[]) => {
+    if (productIds.length === 0) return;
+    try {
+      setOpeningAppleStore(true);
+      await presentSubscriptionStoreUI(productIds, {
+        privacyPolicyUrl: getPrivacyPolicyUrl() || undefined,
+        termsOfUseUrl: getTermsOfUseUrl() || undefined,
+      });
+      await syncPurchasesFromDeviceSilently();
+    } catch (error: any) {
+      const msg = (error?.message || '').toLowerCase();
+      if (msg.includes('not available')) {
+        return;
+      }
+      Alert.alert(t('common.error'), error?.message || t('subscription.purchaseError'));
+    } finally {
+      setOpeningAppleStore(false);
+    }
+  };
+
   const getPlanType = (productId: string): 'monthly' | 'yearly' => {
     return productId.toLowerCase().includes('monthly') ? 'monthly' : 'yearly';
   };
@@ -487,6 +554,9 @@ const SubscriptionScreen: React.FC = () => {
     
     return 0;
   };
+
+  const useAppleSubscriptionStoreUI =
+    Platform.OS === 'ios' && !isExpoGo() && isSubscriptionStoreUISupported();
 
   if (loading && products.length === 0) {
     return (
@@ -530,6 +600,9 @@ const SubscriptionScreen: React.FC = () => {
   }
 
   const savings = getSavings();
+  /** Katalogda hangi planların yüklendiği (tek Apple butonunda da kullanılabilir). */
+  const showPremiumAppleBtn = products.some((p) => SUBSCRIPTION_IDS.ios.includes(p.productId));
+  const showStudyBuddyAppleBtn = products.some((p) => isStudyBuddyProduct(p.productId));
 
   return (
     <ScrollView
@@ -645,6 +718,28 @@ const SubscriptionScreen: React.FC = () => {
       {/* Plans */}
       {products.length > 0 ? (
         <View style={styles.plansContainer}>
+          {useAppleSubscriptionStoreUI ? (
+            <View style={styles.appleStoreCard}>
+              <Ionicons name="logo-apple" size={28} color={Colors.textPrimary} />
+              <Text style={[styles.appleStoreTitle, isTablet && styles.appleStoreTitleTablet]}>
+                {t('subscription.appleSubscriptionStore')}
+              </Text>
+              <Text style={styles.appleStoreHint}>{t('subscription.appleSubscriptionStoreHint')}</Text>
+              <TouchableOpacity
+                style={[styles.appleStoreButton, openingAppleStore && styles.purchaseButtonDisabled]}
+                disabled={openingAppleStore || (!showPremiumAppleBtn && !showStudyBuddyAppleBtn)}
+                onPress={() => handleOpenAppleSubscriptionStore(IOS_SUBSCRIPTION_STORE_PRODUCT_IDS_ORDERED)}
+                activeOpacity={0.85}
+              >
+                {openingAppleStore ? (
+                  <ActivityIndicator size="small" color={Colors.textPrimary} />
+                ) : (
+                  <Text style={styles.appleStoreButtonText}>{t('subscription.appleStoreOpenAllSubscriptions')}</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
           {savings > 0 && (
             <View style={styles.savingsBadge}>
               <Text style={styles.savingsText}>
@@ -792,6 +887,8 @@ const SubscriptionScreen: React.FC = () => {
               </TouchableOpacity>
             );
           })}
+            </>
+          )}
         </View>
       ) : !loading && (
         <View style={styles.emptyPlansContainer}>
@@ -1238,6 +1335,45 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
     shadowColor: Colors.accent,
     shadowOpacity: 0.4,
+  },
+  appleStoreCard: {
+    alignItems: 'center',
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: 24,
+    padding: 24,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 12,
+  },
+  appleStoreTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    textAlign: 'center',
+  },
+  appleStoreTitleTablet: {
+    fontSize: 22,
+  },
+  appleStoreHint: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 8,
+  },
+  appleStoreButton: {
+    width: '100%',
+    backgroundColor: Colors.primary,
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  appleStoreButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.textPrimary,
   },
   purchaseButtonText: {
     fontSize: 17,

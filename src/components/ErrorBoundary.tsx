@@ -17,6 +17,7 @@ export class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
     this.state = { hasError: false, error: null };
+    this.handleRetry = this.handleRetry.bind(this);
   }
 
   static getDerivedStateFromError(error: Error): State {
@@ -28,9 +29,9 @@ export class ErrorBoundary extends Component<Props, State> {
     SplashScreen.hideAsync().catch(() => {});
   }
 
-  handleRetry = () => {
+  handleRetry() {
     this.setState({ hasError: false, error: null });
-  };
+  }
 
   render() {
     if (this.state.hasError) {

@@ -282,7 +282,10 @@
     "subscriptionDuration": "Abonelik süresi",
     "periodOneMonth": "1 ay",
     "periodOneYear": "1 yıl",
-    "billedAnnuallyEquiv": "Yıllık faturalandırma; ayda yaklaşık {{price}}"
+    "billedAnnuallyEquiv": "Yıllık faturalandırma; ayda yaklaşık {{price}}",
+    "appleSubscriptionStore": "Apple abonelik ekranı",
+    "appleSubscriptionStoreHint": "Tüm planlar tek ekranda; StudyBuddy üstte listelenir. Plan adı, süre, fiyat ve Gizlilik / Kullanım Şartları Apple tarafından gösterilir (App Store 3.1.2).",
+    "appleStoreOpenAllSubscriptions": "Abonelikleri aç"
   },
   "studyBuddy": {
     "title": "StudyBuddy",
