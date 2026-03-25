@@ -52,21 +52,7 @@ const isStudyBuddyProduct = (productId: string) => STUDY_BUDDY_PRODUCT_IDS.inclu
 
 const isExpoGo = (): boolean => {
   try {
-    if (Constants.executionEnvironment === 'storeClient') return true;
-    if (Constants.appOwnership === 'expo') return true;
-    try {
-      require('react-native-iap');
-      return false;
-    } catch (e: any) {
-      if (
-        e?.message?.includes('NitroModules') ||
-        e?.message?.includes('not supported') ||
-        e?.message?.includes('Cannot find module')
-      ) {
-        return true;
-      }
-      return true;
-    }
+    return Constants.executionEnvironment === 'storeClient';
   } catch {
     return true;
   }
@@ -74,7 +60,7 @@ const isExpoGo = (): boolean => {
 
 const MOCK_PRODUCTS: SubscriptionProduct[] = [
   {
-    productId: 'com.voicebook.app.premium.studybudyMonthly',
+    productId: 'com.voicebook.app.premium.studybuddyMonthly',
     title: 'StudyBuddy Aylık',
     description: 'Aylık StudyBuddy abonelik',
     price: '49.99',
@@ -82,7 +68,7 @@ const MOCK_PRODUCTS: SubscriptionProduct[] = [
     localizedPrice: '₺49,99',
   },
   {
-    productId: 'com.voicebook.app.premium.studybudyYearly',
+    productId: 'com.voicebook.app.premium.studybuddyYearly',
     title: 'StudyBuddy Yıllık',
     description: 'Yıllık StudyBuddy abonelik',
     price: '399.99',

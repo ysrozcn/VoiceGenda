@@ -48,14 +48,6 @@ let iapService: any = null;
 const getIapService = () => {
   if (iapService === null) {
     try {
-      // Expo Go kontrolü
-      if (
-        Constants.executionEnvironment === 'storeClient' ||
-        Constants.appOwnership === 'expo'
-      ) {
-        return null; // Expo Go'da IAP servisi yok
-      }
-      
       // IAP servisini yükle
       const iapModule = require('../services/iapService');
       iapService = iapModule.iapService;
@@ -99,7 +91,7 @@ const MOCK_PRODUCTS: SubscriptionProduct[] = [
     freeTrialPeriod: undefined,
   },
   {
-    productId: 'com.voicebook.app.premium.studybudyMonthly',
+    productId: 'com.voicebook.app.premium.studybuddyMonthly',
     title: 'StudyBuddy Aylık',
     description: 'Aylık StudyBuddy - Premium + StudyBuddy',
     price: '49.99',
@@ -109,7 +101,7 @@ const MOCK_PRODUCTS: SubscriptionProduct[] = [
     freeTrialPeriod: undefined,
   },
   {
-    productId: 'com.voicebook.app.premium.studybudyYearly',
+    productId: 'com.voicebook.app.premium.studybuddyYearly',
     title: 'StudyBuddy Yıllık',
     description: 'Yıllık StudyBuddy - Premium + StudyBuddy',
     price: '399.99',
@@ -120,46 +112,9 @@ const MOCK_PRODUCTS: SubscriptionProduct[] = [
   },
 ];
 
-// Expo Go'da mı kontrolü - birden fazla yöntemle kontrol et
-const isExpoGo = (): boolean => {
-  try {
-    // Method 1: Constants.executionEnvironment
-    if (Constants.executionEnvironment === 'storeClient') {
-      return true;
-    }
-    
-    // Method 2: Constants.appOwnership kontrolü
-    if (Constants.appOwnership === 'expo') {
-      return true;
-    }
-    
-    // Method 3: IAP modülünü test et - direkt require dene
-    try {
-      // Modülü yüklemeyi dene
-      require('react-native-iap');
-      // Başarılıysa Expo Go değil (native modül yüklenebiliyor)
-      return false;
-    } catch (e: any) {
-      // Modül yüklenemezse Expo Go'da olabiliriz
-      // NitroModules hatası veya modül bulunamadı hatası
-      if (
-        e?.message?.includes('NitroModules') ||
-        e?.message?.includes('not supported') ||
-        e?.message?.includes('Cannot find module')
-      ) {
-        return true;
-      }
-      // Diğer hatalar için de güvenli tarafta kal
-      return true;
-    }
-    
-    return false; // Varsayılan: Expo Go değil
-  } catch (e) {
-    // Hata durumunda güvenli tarafta kal (Expo Go varsay)
-    console.log('Expo Go kontrolü hatası, Expo Go varsayılıyor:', e);
-    return true;
-  }
-};
+// Expo Go kontrolü: `storeClient` Expo Go’yu işaret eder.
+// TestFlight / App Store / Standalone için false olmalı.
+const isExpoGo = (): boolean => Constants.executionEnvironment === 'storeClient';
 
 const SubscriptionScreen: React.FC = () => {
   const { t } = useTranslation();
@@ -555,8 +510,10 @@ const SubscriptionScreen: React.FC = () => {
     return 0;
   };
 
-  const useAppleSubscriptionStoreUI =
-    Platform.OS === 'ios' && !isExpoGo() && isSubscriptionStoreUISupported();
+  // `isSubscriptionStoreUISupported()` zaten iOS 17+ ve native modül yüklü kontrolünü yapar.
+  // Burada `!isExpoGo()` ile ekstra gate koymak bazı dağıtımlarda (dev client/TestFlight)
+  // yanlışlıkla eski 4 kartlı UI’a düşmeye sebep olabiliyor.
+  const useAppleSubscriptionStoreUI = Platform.OS === 'ios' && isSubscriptionStoreUISupported();
 
   if (loading && products.length === 0) {
     return (

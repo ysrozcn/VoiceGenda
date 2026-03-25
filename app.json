@@ -3,7 +3,7 @@
     "name": "VoiceGenda",
     "slug": "voicegenda",
     "scheme": "voicegenda",
-    "version": "1.0.15",
+    "version": "1.0.17",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -86,12 +86,12 @@
       "react-native-iap"
     ],
     "extra": {
-      "eas": {
-        "projectId": "ff3b755a-5b34-42ef-a82c-153ef2fa2393"
-      },
       "privacyPolicyUrl": "",
-      "termsOfUseUrl": ""
+      "termsOfUseUrl": "",
+      "eas": {
+        "projectId": "abe2b6f0-c7cb-4ff9-89d8-b5683e39eaf9"
+      }
     },
-    "owner": "yasirozcan5454"
+    "owner": "yasirozcn"
   }
 }

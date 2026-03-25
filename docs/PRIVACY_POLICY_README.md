@@ -45,7 +45,7 @@ Eğer zaten bir siten varsa (örn. voicegenda.com), `privacy-policy.html` içeri
 | **App Store Connect** | App → **App Information** → **Privacy Policy URL** |
 | **Google Play Console** | Uygulama → **Policy** → **App content** → **Privacy policy** |
 
-Bu alanlara yukarıda oluşturduğun **tam URL**’i (örn. `https://yasirozcan5454.github.io/VoiceBook/docs/privacy-policy.html`) yapıştırman yeterli.
+Bu alanlara yukarıda oluşturduğun **tam URL**’i (örn. `https://yasirozcn.github.io/VoiceBook/docs/privacy-policy.html`) yapıştırman yeterli.
 
 ---
 
