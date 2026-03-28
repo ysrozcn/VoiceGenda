@@ -9,9 +9,28 @@ private struct SubscriptionStoreHostView: View {
   let privacyURL: URL?
   let termsURL: URL?
 
+  private var isPad: Bool {
+    UIDevice.current.userInterfaceIdiom == .pad
+  }
+
   var body: some View {
-    SubscriptionStoreView(productIDs: productIDs)
+    let store = SubscriptionStoreView(productIDs: productIDs)
       .modifier(SubscriptionPolicyModifier(privacyURL: privacyURL, termsURL: termsURL))
+
+    if isPad {
+      // iPad: kenarlarda boşluk + arka plan; dar telefon sütununu geniş ekranda daha dengeli gösterir.
+      ZStack {
+        Color(uiColor: .secondarySystemGroupedBackground)
+          .ignoresSafeArea()
+        store
+          .frame(maxWidth: 720)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .padding(.horizontal, 28)
+          .padding(.vertical, 20)
+      }
+    } else {
+      store
+    }
   }
 }
 
@@ -71,8 +90,20 @@ private final class SubscriptionStorePresenter: NSObject, UIAdaptivePresentation
     )
 
     let host = UIHostingController(rootView: rootView)
-    host.modalPresentationStyle = .pageSheet
-    host.sheetPresentationController?.prefersGrabberVisible = true
+    let idiom = UIDevice.current.userInterfaceIdiom
+
+    if idiom == .pad {
+      // iPad: ortalanmış form sheet — tam genişlik yerine okunabilir panel (HIG’e yakın).
+      host.modalPresentationStyle = .formSheet
+      let screen = UIScreen.main.bounds
+      let w = min(screen.width * 0.72, 780)
+      let h = min(screen.height * 0.88, 920)
+      host.preferredContentSize = CGSize(width: w, height: h)
+      host.sheetPresentationController?.prefersGrabberVisible = false
+    } else {
+      host.modalPresentationStyle = .pageSheet
+      host.sheetPresentationController?.prefersGrabberVisible = true
+    }
     host.presentationController?.delegate = self
 
     guard let presenter = UIViewController.expoTopMost() else {

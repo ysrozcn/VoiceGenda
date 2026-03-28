@@ -89,6 +89,29 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [openingAppleStore, setOpeningAppleStore] = useState(false);
+  const [appleSubscriptionStoreSupported, setAppleSubscriptionStoreSupported] = useState(() =>
+    Platform.OS === 'ios' && !isExpoGo() && isSubscriptionStoreUISupported()
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || isExpoGo()) return;
+    if (isSubscriptionStoreUISupported()) {
+      setAppleSubscriptionStoreSupported(true);
+      return;
+    }
+    const trySync = () => {
+      if (isSubscriptionStoreUISupported()) {
+        setAppleSubscriptionStoreSupported(true);
+      }
+    };
+    trySync();
+    const id = setInterval(trySync, 120);
+    const t = setTimeout(() => clearInterval(id), 5000);
+    return () => {
+      clearInterval(id);
+      clearTimeout(t);
+    };
+  }, []);
 
   useEffect(() => {
     loadProducts();
@@ -282,7 +305,7 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
   };
 
   const useAppleSubscriptionStoreUI =
-    Platform.OS === 'ios' && !isExpoGo() && isSubscriptionStoreUISupported();
+    Platform.OS === 'ios' && !isExpoGo() && appleSubscriptionStoreSupported;
 
   if (isStudyBuddyPremium) {
     return (

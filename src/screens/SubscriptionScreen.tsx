@@ -127,6 +127,29 @@ const SubscriptionScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [openingAppleStore, setOpeningAppleStore] = useState(false);
+  const [appleSubscriptionStoreSupported, setAppleSubscriptionStoreSupported] = useState(() =>
+    Platform.OS === 'ios' && isSubscriptionStoreUISupported()
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    if (isSubscriptionStoreUISupported()) {
+      setAppleSubscriptionStoreSupported(true);
+      return;
+    }
+    const trySync = () => {
+      if (isSubscriptionStoreUISupported()) {
+        setAppleSubscriptionStoreSupported(true);
+      }
+    };
+    trySync();
+    const id = setInterval(trySync, 120);
+    const t = setTimeout(() => clearInterval(id), 5000);
+    return () => {
+      clearInterval(id);
+      clearTimeout(t);
+    };
+  }, []);
 
   useEffect(() => {
     loadSubscriptions();
@@ -510,10 +533,8 @@ const SubscriptionScreen: React.FC = () => {
     return 0;
   };
 
-  // `isSubscriptionStoreUISupported()` zaten iOS 17+ ve native modül yüklü kontrolünü yapar.
-  // Burada `!isExpoGo()` ile ekstra gate koymak bazı dağıtımlarda (dev client/TestFlight)
-  // yanlışlıkla eski 4 kartlı UI’a düşmeye sebep olabiliyor.
-  const useAppleSubscriptionStoreUI = Platform.OS === 'ios' && isSubscriptionStoreUISupported();
+  // `appleSubscriptionStoreSupported`: iPad’de native modül köprüsü ilk render’da hazır olmayabiliyor; kısa aralıkla tekrar kontrol edilir.
+  const useAppleSubscriptionStoreUI = appleSubscriptionStoreSupported;
 
   if (loading && products.length === 0) {
     return (

@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { requireNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 
 type NativeModule = {
   isSubscriptionStoreAvailable: boolean;
@@ -10,21 +10,21 @@ type NativeModule = {
   ) => Promise<void>;
 };
 
-let cached: NativeModule | null | undefined;
+/** Yalnızca başarılı yükleme önbelleğe alınır; ilk karede modül yoksa (özellikle iPad) tekrar denenebilir. */
+let resolvedModule: NativeModule | null = null;
 
 function getModule(): NativeModule | null {
   if (Platform.OS !== 'ios') {
     return null;
   }
-  if (cached !== undefined) {
-    return cached;
+  if (resolvedModule) {
+    return resolvedModule;
   }
-  try {
-    cached = requireNativeModule<NativeModule>('ExpoStorekitSubscriptionView');
-  } catch {
-    cached = null;
+  const mod = requireOptionalNativeModule<NativeModule>('ExpoStorekitSubscriptionView');
+  if (mod) {
+    resolvedModule = mod;
   }
-  return cached;
+  return mod;
 }
 
 /** iOS 17+ StoreKit SubscriptionStoreView kullanılabilir mi (native modül yüklü ve sürüm uygun). */
