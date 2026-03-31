@@ -668,19 +668,27 @@ const SubscriptionScreen: React.FC = () => {
             <View style={styles.comparisonFeatures}>
               <View style={styles.comparisonFeature}>
                 <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
-                <Text style={styles.comparisonFeatureText}>Tüm Premium özellikler</Text>
+                <Text style={styles.comparisonFeatureText}>
+                  {t('subscription.compareStudyBuddyAllPremiumFeatures')}
+                </Text>
               </View>
               <View style={styles.comparisonFeature}>
                 <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
-                <Text style={styles.comparisonFeatureText}>PDF yükleme ve analiz</Text>
+                <Text style={styles.comparisonFeatureText}>
+                  {t('subscription.compareStudyBuddyPdfAnalysis')}
+                </Text>
               </View>
               <View style={styles.comparisonFeature}>
                 <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
-                <Text style={styles.comparisonFeatureText}>Sesli ders anlatımı</Text>
+                <Text style={styles.comparisonFeatureText}>
+                  {t('subscription.compareStudyBuddyVoiceExplanation')}
+                </Text>
               </View>
               <View style={styles.comparisonFeature}>
                 <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
-                <Text style={styles.comparisonFeatureText}>AI destekli geri bildirim</Text>
+                <Text style={styles.comparisonFeatureText}>
+                  {t('subscription.compareStudyBuddyAiFeedback')}
+                </Text>
               </View>
             </View>
           </View>
@@ -689,16 +697,20 @@ const SubscriptionScreen: React.FC = () => {
           <View style={styles.comparisonRow}>
             <View style={styles.comparisonHeader}>
               <Ionicons name="diamond" size={20} color={Colors.accent} />
-              <Text style={styles.comparisonTitle}>Premium</Text>
+              <Text style={styles.comparisonTitle}>{t('subscription.comparePremiumPlanName')}</Text>
             </View>
             <View style={styles.comparisonFeatures}>
               <View style={styles.comparisonFeature}>
                 <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
-                <Text style={styles.comparisonFeatureText}>Sınırsız özet, quiz, mind map</Text>
+                <Text style={styles.comparisonFeatureText}>
+                  {t('subscription.comparePremiumUnlimitedContent')}
+                </Text>
               </View>
               <View style={styles.comparisonFeature}>
                 <Ionicons name="close-circle" size={18} color={Colors.error} />
-                <Text style={[styles.comparisonFeatureText, { color: Colors.textSecondary }]}>StudyBuddy özellikleri</Text>
+                <Text style={[styles.comparisonFeatureText, { color: Colors.textSecondary }]}>
+                  {t('subscription.comparePremiumExcludesStudyBuddy')}
+                </Text>
               </View>
             </View>
           </View>
@@ -769,7 +781,9 @@ const SubscriptionScreen: React.FC = () => {
                 {isStudyBuddy && (
                   <View style={[styles.popularBadge, styles.studyBuddyBadge]}>
                     <Ionicons name="school" size={12} color={Colors.textPrimary} />
-                    <Text style={styles.popularBadgeText}>StudyBuddy + Premium</Text>
+                    <Text style={styles.popularBadgeText}>
+                      {t('subscription.studyBuddyPlusPremiumBadge')}
+                    </Text>
                   </View>
                 )}
                 {isYearly && savings > 0 && !isStudyBuddy && (
@@ -845,7 +859,7 @@ const SubscriptionScreen: React.FC = () => {
                   <View style={styles.trialBadge}>
                     <Ionicons name="gift-outline" size={16} color={Colors.success} />
                     <Text style={styles.trialText}>
-                      {product.freeTrialPeriod} ücretsiz deneme
+                      {t('subscription.freeTrialWithPeriod', { period: product.freeTrialPeriod })}
                     </Text>
                   </View>
                 )}
@@ -889,11 +903,8 @@ const SubscriptionScreen: React.FC = () => {
       ) : !loading && (
         <View style={styles.emptyPlansContainer}>
           <Ionicons name="alert-circle-outline" size={48} color={Colors.textSecondary} />
-          <Text style={styles.emptyPlansTitle}>Abonelikler yüklenemedi</Text>
-          <Text style={styles.emptyPlansText}>
-            Sandbox hesabı ile giriş yaptığınızdan emin olun.{'\n'}
-            Ayarlar → App Store → Sandbox Hesabı
-          </Text>
+          <Text style={styles.emptyPlansTitle}>{t('subscription.subscriptionsLoadError')}</Text>
+          <Text style={styles.emptyPlansText}>{t('subscription.subscriptionsSandboxHelp')}</Text>
         </View>
       )}
 
