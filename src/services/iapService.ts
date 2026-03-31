@@ -35,6 +35,17 @@ export const IOS_SUBSCRIPTION_STORE_PRODUCT_IDS_ORDERED: string[] = [
   ...SUBSCRIPTION_IDS.ios,
 ];
 
+/** Tüm platformlardaki abonelik SKU'ları (listener'da doğrulama için) */
+const ALL_SUBSCRIPTION_PRODUCT_IDS = new Set<string>([
+  ...SUBSCRIPTION_IDS.ios,
+  ...SUBSCRIPTION_IDS.android,
+  ...STUDY_BUDDY_SUBSCRIPTION_IDS.ios,
+  ...STUDY_BUDDY_SUBSCRIPTION_IDS.android,
+]);
+
+/** initConnection sonrası eski pending işlemleri "yeni satın alma" sanmamak için üst sınır */
+const RECENT_PURCHASE_MAX_AGE_MS = 30 * 60 * 1000;
+
 export interface SubscriptionProduct {
   productId: string;
   title: string;
@@ -58,6 +69,41 @@ class IAPService {
   private purchaseErrorSubscription: any = null;
   private isInitialized: boolean = false;
   private _isPurchasing: boolean = false;
+  private _processedPurchaseKeys: Set<string> = new Set();
+
+  private normalizePurchaseProductId(purchase: any): string {
+    const raw =
+      purchase?.productId ??
+      purchase?.productIdentifier ??
+      purchase?.id ??
+      '';
+    return String(raw).trim();
+  }
+
+  private isKnownSubscriptionProductId(productId: string): boolean {
+    return Boolean(productId) && ALL_SUBSCRIPTION_PRODUCT_IDS.has(productId);
+  }
+
+  /**
+   * İşlem zamanı (ms). Eski pending replay'leri elemek için kullanılır.
+   */
+  private getPurchaseTransactionTimeMs(purchase: any): number {
+    const o = purchase?.originalTransactionDateIOS;
+    if (typeof o === 'number' && o > 0) {
+      return o < 1e12 ? o * 1000 : o;
+    }
+    const d = purchase?.transactionDate ?? purchase?.purchaseDate;
+    if (d == null) return Date.now();
+    if (typeof d === 'number') return d < 1e12 ? d * 1000 : d;
+    const t = new Date(d).getTime();
+    return Number.isFinite(t) ? t : Date.now();
+  }
+
+  private isTransactionRecentEnoughForNotify(purchase: any): boolean {
+    const tx = this.getPurchaseTransactionTimeMs(purchase);
+    const age = Date.now() - tx;
+    return age >= -120_000 && age <= RECENT_PURCHASE_MAX_AGE_MS;
+  }
 
   /**
    * IAP servisini başlat
@@ -104,19 +150,40 @@ class IAPService {
       async (purchase: any) => {
         try {
           await this.finishTransaction(purchase);
-          
-          // Sadece aktif satın alım sırasında tetikle.
-          // Sandbox'ta eski pending transaction'lar initConnection sonrası
-          // otomatik olarak bu listener'ı tetikler - bu durumda hesaba
-          // premium yazılmamalı.
-          if (this._isPurchasing && this.onPurchaseSuccess) {
+
+          const productId = this.normalizePurchaseProductId(purchase);
+          if (!productId || !this.isKnownSubscriptionProductId(productId)) {
+            this._isPurchasing = false;
+            return;
+          }
+
+          const tid = String(purchase.transactionId ?? purchase.id ?? '').trim();
+          const txKey = tid ? `${tid}:${productId}` : '';
+          if (txKey && this._processedPurchaseKeys.has(txKey)) {
+            this._isPurchasing = false;
+            return;
+          }
+          if (txKey) {
+            this._processedPurchaseKeys.add(txKey);
+          }
+
+          // requestPurchase: _isPurchasing true.
+          // Apple Subscription Store UI / gecikmeli listener: _isPurchasing false ama işlem tarihi yeniyse yaz.
+          // initConnection sonrası eski pending: tarih genelde eski → Firestore tetiklenmez.
+          const shouldNotify =
+            this._isPurchasing ||
+            this.isTransactionRecentEnoughForNotify(purchase);
+
+          if (shouldNotify && this.onPurchaseSuccess) {
             this._isPurchasing = false;
             this.onPurchaseSuccess({
               transactionReceipt: purchase.transactionReceipt || '',
-              productId: purchase.productId,
-              transactionId: purchase.transactionId || '',
-              purchaseDate: Date.now(),
+              productId,
+              transactionId: String(purchase.transactionId ?? purchase.id ?? ''),
+              purchaseDate: this.getPurchaseTransactionTimeMs(purchase),
             });
+          } else {
+            this._isPurchasing = false;
           }
         } catch (error) {
           console.error('Purchase işleme hatası:', error);

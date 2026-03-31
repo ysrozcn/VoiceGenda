@@ -50,6 +50,9 @@ const STUDY_BUDDY_PRODUCT_IDS = [
 
 const isStudyBuddyProduct = (productId: string) => STUDY_BUDDY_PRODUCT_IDS.includes(productId);
 
+const getPurchaseProductId = (p: any) =>
+  String(p?.productId ?? p?.productIdentifier ?? p?.id ?? '').trim();
+
 const isExpoGo = (): boolean => {
   try {
     return Constants.executionEnvironment === 'storeClient';
@@ -251,8 +254,8 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
   };
 
   /** Ana abonelik ekranıyla aynı: birleşik mağazada Premium veya StudyBuddy satın alındığında Firestore güncellenir. */
-  const syncPurchasesFromDeviceSilently = async () => {
-    if (!user?.uid || isExpoGo()) return;
+  const syncPurchasesFromDeviceSilently = async (): Promise<boolean> => {
+    if (!user?.uid || isExpoGo()) return false;
     try {
       const purchases = await iapService.restorePurchases();
       const allProductIds = [
@@ -261,27 +264,42 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
         'com.voicebook.app.premium.yearly',
       ];
       const relevantPurchases = Array.isArray(purchases)
-        ? purchases.filter((p: any) => allProductIds.includes(p.productId))
+        ? purchases.filter((p: any) => allProductIds.includes(getPurchaseProductId(p)))
         : [];
-      if (relevantPurchases.length === 0) return;
+      if (relevantPurchases.length === 0) return false;
       const now = Date.now();
       const validPurchases = relevantPurchases.filter((p: any) => {
         const txDate = p.transactionDate || p.purchaseDate || 0;
-        const txTime = typeof txDate === 'number' ? txDate : new Date(txDate).getTime();
+        let txTime: number;
+        if (typeof txDate === 'number') {
+          txTime = txDate < 1e12 ? txDate * 1000 : txDate;
+        } else {
+          txTime = new Date(txDate).getTime();
+        }
         if (!txTime) return true;
-        const productId = p.productId || '';
+        const productId = getPurchaseProductId(p);
         const isYearly = productId.toLowerCase().includes('yearly') || productId.toLowerCase().includes('year');
         const maxDuration = isYearly ? 365 * 24 * 60 * 60 * 1000 : 35 * 24 * 60 * 60 * 1000;
         return (now - txTime) < maxDuration;
       });
-      if (validPurchases.length === 0) return;
-      const sbPurchase = validPurchases.find((p: any) => isStudyBuddyProduct(p.productId));
-      const normalPurchase = validPurchases.find((p: any) => !isStudyBuddyProduct(p.productId));
-      if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
-      if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(normalPurchase.productId));
+      if (validPurchases.length === 0) return false;
+      const sbPurchase = validPurchases.find((p: any) => isStudyBuddyProduct(getPurchaseProductId(p)));
+      const normalPurchase = validPurchases.find((p: any) => !isStudyBuddyProduct(getPurchaseProductId(p)));
+      if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(getPurchaseProductId(sbPurchase)));
+      if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(getPurchaseProductId(normalPurchase)));
       await refreshPremium();
+      return true;
     } catch (e) {
       console.warn('[IAP] sync after SubscriptionStoreView:', e);
+      return false;
+    }
+  };
+
+  const syncPurchasesAfterAppleStoreWithRetry = async () => {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const ok = await syncPurchasesFromDeviceSilently();
+      if (ok) return;
+      await new Promise((r) => setTimeout(r, 350 + attempt * 400));
     }
   };
 
@@ -292,7 +310,7 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
         privacyPolicyUrl: getPrivacyPolicyUrl() || undefined,
         termsOfUseUrl: getTermsOfUseUrl() || undefined,
       });
-      await syncPurchasesFromDeviceSilently();
+      await syncPurchasesAfterAppleStoreWithRetry();
     } catch (error: any) {
       const msg = (error?.message || '').toLowerCase();
       if (msg.includes('not available')) {
