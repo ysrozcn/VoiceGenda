@@ -144,6 +144,27 @@ export function getExpiresAtFromProductId(productId: string): Date {
 }
 
 /**
+ * StoreKit / cihaz purchase kaydından bitiş tarihi.
+ * iOS: expirationDateIOS (otomatik yenileme sonrası güncel dönem bitişi) varsa onu kullanır — Firestore kesintisiz kalır.
+ * PurchaseResult.expirationDateMs (listener) ile de beslenebilir.
+ * Yoksa productId ile tahmin (Android veya eksik alan).
+ */
+export function getExpirationDateFromPurchase(purchase: any, productId: string): Date {
+  if (typeof purchase?.expirationDateMs === 'number' && purchase.expirationDateMs > 0) {
+    const d = new Date(purchase.expirationDateMs);
+    if (d.getTime() > Date.now() - 120_000) return d;
+  }
+  const exp = purchase?.expirationDateIOS;
+  if (typeof exp === 'number' && exp > 0) {
+    const expMs = exp < 1e12 ? exp * 1000 : exp;
+    if (expMs > Date.now() - 120_000) {
+      return new Date(expMs);
+    }
+  }
+  return getExpiresAtFromProductId(productId);
+}
+
+/**
  * Kullanıcıyı premium yap (satın alma sonrası)
  */
 export async function setUserPremium(

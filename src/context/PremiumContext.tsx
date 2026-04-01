@@ -11,12 +11,17 @@ import {
 } from '../services/premiumService';
 import { getCachedPremium, setCachedPremium } from '../utils/premiumStorage';
 
+export type RefreshPremiumOptions = {
+  /** Firestore okuması gecikse bile satın alma sonrası UI anında premium göstersin */
+  optimistic?: { isPremium?: boolean; isStudyBuddyPremium?: boolean };
+};
+
 interface PremiumContextType {
   isPremium: boolean;
   isStudyBuddyPremium: boolean;
   usage: MonthlyUsage;
   loading: boolean;
-  refreshPremium: () => Promise<void>;
+  refreshPremium: (opts?: RefreshPremiumOptions) => Promise<void>;
   checkFeature: (
     type: 'summaries' | 'mindMaps' | 'quizzes',
     requestedCount?: number
@@ -42,7 +47,7 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
   });
   const [loading, setLoading] = useState(true);
 
-  const refreshPremium = async () => {
+  const refreshPremium = async (opts?: RefreshPremiumOptions) => {
     if (!user?.uid) {
       setIsPremium(false);
       setIsStudyBuddyPremium(false);
@@ -54,6 +59,11 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
     const email = user.email ?? null;
     try {
       setLoading(true);
+
+      if (opts?.optimistic) {
+        if (opts.optimistic.isPremium === true) setIsPremium(true);
+        if (opts.optimistic.isStudyBuddyPremium === true) setIsStudyBuddyPremium(true);
+      }
 
       const timeoutReject = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
         Promise.race([
@@ -80,9 +90,13 @@ export const PremiumProvider: React.FC<{ children: ReactNode }> = ({ children })
           timeoutReject(getUserPremiumStatus(uid, email), 8000),
           timeoutReject(getUserStudyBuddyStatus(uid, email), 8000),
         ]);
-        setIsPremium(premium);
-        setIsStudyBuddyPremium(studyBuddyPremium);
-        await setCachedPremium(uid, premium, studyBuddyPremium);
+        const mergedPremium =
+          premium || opts?.optimistic?.isPremium === true;
+        const mergedStudyBuddy =
+          studyBuddyPremium || opts?.optimistic?.isStudyBuddyPremium === true;
+        setIsPremium(mergedPremium);
+        setIsStudyBuddyPremium(mergedStudyBuddy);
+        await setCachedPremium(uid, mergedPremium, mergedStudyBuddy);
       } catch (premiumError) {
         console.warn('[Premium] Firestore premium check failed or timed out, keeping current state', premiumError);
         // Do not overwrite isPremium / isStudyBuddyPremium; keep cache/current state

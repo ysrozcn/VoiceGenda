@@ -3,7 +3,7 @@
     "name": "VoiceGenda",
     "slug": "voicegenda",
     "scheme": "voicegenda",
-    "version": "1.0.19",
+    "version": "1.0.20",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   View,
@@ -16,9 +16,15 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
 import { SubscriptionLegalFooter } from '../components/SubscriptionLegalFooter';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { usePremium } from '../context/PremiumContext';
-import { setUserPremium, setUserStudyBuddyPremium, getUserPremiumStatus, getExpiresAtFromProductId } from '../services/premiumService';
+import {
+  setUserPremium,
+  setUserStudyBuddyPremium,
+  getUserPremiumStatus,
+  getExpirationDateFromPurchase,
+} from '../services/premiumService';
 import { formatMonthlyEquivalentYearly } from '../utils/subscriptionDisplay';
 import {
   isSubscriptionStoreUISupported,
@@ -27,6 +33,7 @@ import {
 import {
   IOS_SUBSCRIPTION_STORE_PRODUCT_IDS_ORDERED,
   SUBSCRIPTION_IDS,
+  isPurchaseActiveForSync,
 } from '../services/iapService';
 import { getPrivacyPolicyUrl, getTermsOfUseUrl } from '../constants/legalUrls';
 
@@ -295,23 +302,28 @@ const SubscriptionScreen: React.FC = () => {
     const productId = result?.productId ?? '';
     if (user?.uid) {
       try {
-        const expiresAt = getExpiresAtFromProductId(productId);
+        const expiresAt = getExpirationDateFromPurchase(result, productId);
         if (isStudyBuddyProduct(productId)) {
           await setUserStudyBuddyPremium(user.uid, expiresAt);
+          await refreshPremium({
+            optimistic: { isPremium: true, isStudyBuddyPremium: true },
+          });
         } else {
           await setUserPremium(user.uid, expiresAt);
+          await refreshPremium({ optimistic: { isPremium: true } });
         }
-        await refreshPremium();
       } catch (err) {
         console.error('[IAP] Premium Firestore kaydı hatası:', err);
       }
     }
-    
-    Alert.alert(
-      t('subscription.purchaseSuccess'),
-      t('subscription.purchaseSuccessMessage'),
-      [{ text: t('subscription.awesome') }]
-    );
+
+    if (!result?.silent) {
+      Alert.alert(
+        t('subscription.purchaseSuccess'),
+        t('subscription.purchaseSuccessMessage'),
+        [{ text: t('subscription.awesome') }]
+      );
+    }
   };
 
   const handlePurchaseError = (error: Error) => {
@@ -402,7 +414,7 @@ const SubscriptionScreen: React.FC = () => {
         'com.voicebook.app.premium.yearly',
       ];
       const relevantPurchases = Array.isArray(purchases)
-        ? purchases.filter((p: any) => allProductIds.includes(p.productId))
+        ? purchases.filter((p: any) => allProductIds.includes(getPurchaseProductId(p)))
         : [];
 
       if (relevantPurchases.length === 0) {
@@ -410,19 +422,9 @@ const SubscriptionScreen: React.FC = () => {
         return;
       }
 
-      // Receipt doğrulaması: transactionDate kontrolü
-      // Sandbox'ta subscription'lar hızlı yenilenir (aylık = 5 dk, yıllık = 1 saat)
-      // Süresi dolmuş subscription'ları filtrele
-      const now = Date.now();
-      const validPurchases = relevantPurchases.filter((p: any) => {
-        const txDate = p.transactionDate || p.purchaseDate || 0;
-        const txTime = typeof txDate === 'number' ? txDate : new Date(txDate).getTime();
-        if (!txTime) return true; // Tarih bilgisi yoksa geçerli say
-        const productId = p.productId || '';
-        const isYearly = productId.toLowerCase().includes('yearly') || productId.toLowerCase().includes('year');
-        const maxDuration = isYearly ? 365 * 24 * 60 * 60 * 1000 : 35 * 24 * 60 * 60 * 1000;
-        return (now - txTime) < maxDuration;
-      });
+      const validPurchases = relevantPurchases.filter((p: any) =>
+        isPurchaseActiveForSync(p)
+      );
 
       if (validPurchases.length === 0) {
         Alert.alert(
@@ -434,11 +436,30 @@ const SubscriptionScreen: React.FC = () => {
 
       // Geçerli purchase'lar ile hesabı premium yap
       try {
-        const sbPurchase = validPurchases.find((p: any) => isStudyBuddyProduct(p.productId));
-        const normalPurchase = validPurchases.find((p: any) => !isStudyBuddyProduct(p.productId));
-        if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(sbPurchase.productId));
-        if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(normalPurchase.productId));
-        await refreshPremium();
+        const sbPurchase = validPurchases.find((p: any) =>
+          isStudyBuddyProduct(getPurchaseProductId(p))
+        );
+        const normalPurchase = validPurchases.find((p: any) =>
+          !isStudyBuddyProduct(getPurchaseProductId(p))
+        );
+        if (sbPurchase) {
+          await setUserStudyBuddyPremium(
+            user.uid,
+            getExpirationDateFromPurchase(sbPurchase, getPurchaseProductId(sbPurchase))
+          );
+        }
+        if (normalPurchase) {
+          await setUserPremium(
+            user.uid,
+            getExpirationDateFromPurchase(normalPurchase, getPurchaseProductId(normalPurchase))
+          );
+        }
+        const optimistic: { isPremium?: boolean; isStudyBuddyPremium?: boolean } = {};
+        if (normalPurchase || sbPurchase) optimistic.isPremium = true;
+        if (sbPurchase) optimistic.isStudyBuddyPremium = true;
+        await refreshPremium(
+          Object.keys(optimistic).length ? { optimistic } : undefined
+        );
       } catch (err) {
         console.error('[IAP] Restore Firestore kaydı hatası:', err);
       }
@@ -466,27 +487,28 @@ const SubscriptionScreen: React.FC = () => {
         ? purchases.filter((p: any) => allProductIds.includes(getPurchaseProductId(p)))
         : [];
       if (relevantPurchases.length === 0) return false;
-      const now = Date.now();
-      const validPurchases = relevantPurchases.filter((p: any) => {
-        const txDate = p.transactionDate || p.purchaseDate || 0;
-        let txTime: number;
-        if (typeof txDate === 'number') {
-          txTime = txDate < 1e12 ? txDate * 1000 : txDate;
-        } else {
-          txTime = new Date(txDate).getTime();
-        }
-        if (!txTime) return true;
-        const productId = getPurchaseProductId(p);
-        const isYearly = productId.toLowerCase().includes('yearly') || productId.toLowerCase().includes('year');
-        const maxDuration = isYearly ? 365 * 24 * 60 * 60 * 1000 : 35 * 24 * 60 * 60 * 1000;
-        return (now - txTime) < maxDuration;
-      });
+      const validPurchases = relevantPurchases.filter((p: any) =>
+        isPurchaseActiveForSync(p)
+      );
       if (validPurchases.length === 0) return false;
       const sbPurchase = validPurchases.find((p: any) => isStudyBuddyProduct(getPurchaseProductId(p)));
       const normalPurchase = validPurchases.find((p: any) => !isStudyBuddyProduct(getPurchaseProductId(p)));
-      if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(getPurchaseProductId(sbPurchase)));
-      if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(getPurchaseProductId(normalPurchase)));
-      await refreshPremium();
+      if (sbPurchase) {
+        await setUserStudyBuddyPremium(
+          user.uid,
+          getExpirationDateFromPurchase(sbPurchase, getPurchaseProductId(sbPurchase))
+        );
+      }
+      if (normalPurchase) {
+        await setUserPremium(
+          user.uid,
+          getExpirationDateFromPurchase(normalPurchase, getPurchaseProductId(normalPurchase))
+        );
+      }
+      const optimistic: { isPremium?: boolean; isStudyBuddyPremium?: boolean } = {};
+      if (normalPurchase || sbPurchase) optimistic.isPremium = true;
+      if (sbPurchase) optimistic.isStudyBuddyPremium = true;
+      await refreshPremium({ optimistic });
       return true;
     } catch (err) {
       console.warn('[IAP] sync after SubscriptionStoreView:', err);
@@ -495,12 +517,41 @@ const SubscriptionScreen: React.FC = () => {
   };
 
   const syncPurchasesAfterAppleStoreWithRetry = async () => {
-    for (let attempt = 0; attempt < 8; attempt++) {
+    for (let attempt = 0; attempt < 18; attempt++) {
       const ok = await syncPurchasesFromDeviceSilently();
       if (ok) return;
-      await new Promise((r) => setTimeout(r, 350 + attempt * 400));
+      await new Promise((r) =>
+        setTimeout(r, Math.min(450 + attempt * 400, 6500))
+      );
     }
   };
+
+  /** Apple sheet / StoreKit gecikmesi: sayfa her odaklandığında cihazdaki satın alımları tekrar senkronla */
+  useFocusEffect(
+    useCallback(() => {
+      if (!user?.uid || isExpoGo()) return;
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        void (async () => {
+          const service = getIapService();
+          if (!service || cancelled) return;
+          try {
+            await service.initialize();
+          } catch {
+            /* ignore */
+          }
+          const ok = await syncPurchasesFromDeviceSilently();
+          if (!ok && !cancelled) {
+            await refreshPremium();
+          }
+        })();
+      }, 600);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }, [user?.uid, refreshPremium])
+  );
 
   const handleOpenAppleSubscriptionStore = async (productIds: string[]) => {
     if (productIds.length === 0) return;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   View,
@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   Platform,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Colors } from '../constants/colors';
@@ -22,9 +22,13 @@ import {
   setUserStudyBuddyPremium,
   setUserPremium,
   getUserStudyBuddyStatus,
-  getExpiresAtFromProductId,
+  getExpirationDateFromPurchase,
 } from '../services/premiumService';
-import { iapService, IOS_SUBSCRIPTION_STORE_PRODUCT_IDS_ORDERED } from '../services/iapService';
+import {
+  iapService,
+  IOS_SUBSCRIPTION_STORE_PRODUCT_IDS_ORDERED,
+  isPurchaseActiveForSync,
+} from '../services/iapService';
 import {
   isSubscriptionStoreUISupported,
   presentSubscriptionStoreUI,
@@ -127,17 +131,21 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
         setPurchasing(null);
         if (user?.uid && isStudyBuddyProduct(result.productId)) {
           try {
-            const expiresAt = getExpiresAtFromProductId(result.productId);
+            const expiresAt = getExpirationDateFromPurchase(result, result.productId);
             await setUserStudyBuddyPremium(user.uid, expiresAt);
-            await refreshPremium();
+            await refreshPremium({
+              optimistic: { isPremium: true, isStudyBuddyPremium: true },
+            });
           } catch (err) {
             console.error('[IAP] StudyBuddy Firestore kaydı hatası:', err);
           }
-          Alert.alert(
-            t('studyBuddy.purchaseSuccess'),
-            t('studyBuddy.purchaseSuccessMessage'),
-            [{ text: t('common.ok'), onPress: () => navigation.goBack() }]
-          );
+          if (!result?.silent) {
+            Alert.alert(
+              t('studyBuddy.purchaseSuccess'),
+              t('studyBuddy.purchaseSuccessMessage'),
+              [{ text: t('common.ok'), onPress: () => navigation.goBack() }]
+            );
+          }
         } else if (savedHandler) {
           savedHandler(result);
         }
@@ -233,8 +241,13 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
       });
 
       if (validPurchase) {
-        await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(validPurchase.productId));
-        await refreshPremium();
+        await setUserStudyBuddyPremium(
+          user.uid,
+          getExpirationDateFromPurchase(validPurchase, validPurchase.productId)
+        );
+        await refreshPremium({
+          optimistic: { isPremium: true, isStudyBuddyPremium: true },
+        });
         Alert.alert(t('common.success'), t('subscription.restoreSuccess'), [
           { text: t('common.ok'), onPress: () => navigation.goBack() },
         ]);
@@ -267,27 +280,28 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
         ? purchases.filter((p: any) => allProductIds.includes(getPurchaseProductId(p)))
         : [];
       if (relevantPurchases.length === 0) return false;
-      const now = Date.now();
-      const validPurchases = relevantPurchases.filter((p: any) => {
-        const txDate = p.transactionDate || p.purchaseDate || 0;
-        let txTime: number;
-        if (typeof txDate === 'number') {
-          txTime = txDate < 1e12 ? txDate * 1000 : txDate;
-        } else {
-          txTime = new Date(txDate).getTime();
-        }
-        if (!txTime) return true;
-        const productId = getPurchaseProductId(p);
-        const isYearly = productId.toLowerCase().includes('yearly') || productId.toLowerCase().includes('year');
-        const maxDuration = isYearly ? 365 * 24 * 60 * 60 * 1000 : 35 * 24 * 60 * 60 * 1000;
-        return (now - txTime) < maxDuration;
-      });
+      const validPurchases = relevantPurchases.filter((p: any) =>
+        isPurchaseActiveForSync(p)
+      );
       if (validPurchases.length === 0) return false;
       const sbPurchase = validPurchases.find((p: any) => isStudyBuddyProduct(getPurchaseProductId(p)));
       const normalPurchase = validPurchases.find((p: any) => !isStudyBuddyProduct(getPurchaseProductId(p)));
-      if (sbPurchase) await setUserStudyBuddyPremium(user.uid, getExpiresAtFromProductId(getPurchaseProductId(sbPurchase)));
-      if (normalPurchase) await setUserPremium(user.uid, getExpiresAtFromProductId(getPurchaseProductId(normalPurchase)));
-      await refreshPremium();
+      if (sbPurchase) {
+        await setUserStudyBuddyPremium(
+          user.uid,
+          getExpirationDateFromPurchase(sbPurchase, getPurchaseProductId(sbPurchase))
+        );
+      }
+      if (normalPurchase) {
+        await setUserPremium(
+          user.uid,
+          getExpirationDateFromPurchase(normalPurchase, getPurchaseProductId(normalPurchase))
+        );
+      }
+      const optimistic: { isPremium?: boolean; isStudyBuddyPremium?: boolean } = {};
+      if (normalPurchase || sbPurchase) optimistic.isPremium = true;
+      if (sbPurchase) optimistic.isStudyBuddyPremium = true;
+      await refreshPremium({ optimistic });
       return true;
     } catch (e) {
       console.warn('[IAP] sync after SubscriptionStoreView:', e);
@@ -296,12 +310,39 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
   };
 
   const syncPurchasesAfterAppleStoreWithRetry = async () => {
-    for (let attempt = 0; attempt < 8; attempt++) {
+    for (let attempt = 0; attempt < 18; attempt++) {
       const ok = await syncPurchasesFromDeviceSilently();
       if (ok) return;
-      await new Promise((r) => setTimeout(r, 350 + attempt * 400));
+      await new Promise((r) =>
+        setTimeout(r, Math.min(450 + attempt * 400, 6500))
+      );
     }
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!user?.uid || isExpoGo()) return;
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        void (async () => {
+          if (cancelled) return;
+          try {
+            await iapService.initialize();
+          } catch {
+            /* ignore */
+          }
+          const ok = await syncPurchasesFromDeviceSilently();
+          if (!ok && !cancelled) {
+            await refreshPremium();
+          }
+        })();
+      }, 600);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }, [user?.uid, refreshPremium])
+  );
 
   const handleOpenAppleSubscriptionStore = async () => {
     try {

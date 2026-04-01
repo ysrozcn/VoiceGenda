@@ -62,6 +62,12 @@ export interface PurchaseResult {
   productId: string;
   transactionId: string;
   purchaseDate: number;
+  /** StoreKit 2 — abonelik döneminin bitişi (ms). Yenilemede güncellenir. */
+  expirationDateMs?: number;
+  /**
+   * true: yalnızca Firestore güncelle (otomatik yenileme / gecikmeli senkron). Başarı popup'ı gösterme.
+   */
+  silent?: boolean;
 }
 
 class IAPService {
@@ -85,24 +91,47 @@ class IAPService {
   }
 
   /**
-   * İşlem zamanı (ms). Eski pending replay'leri elemek için kullanılır.
+   * Güncel işlem zamanı — listener'da "yakın zamanda satın alındı" için.
+   * ÖNEMLİ: originalTransactionDateIOS aboneliğin ilk tarihidir; yenileme / yeniden satın almada
+   * eski kalır ve yanlışlıkla "eski işlem" sanılıp Firestore atlanırdı. Bu yüzden önce transactionDate.
    */
-  private getPurchaseTransactionTimeMs(purchase: any): number {
+  private getRecencyReferenceTimeMs(purchase: any): number {
+    const d = purchase?.transactionDate ?? purchase?.purchaseDate;
+    if (d != null) {
+      if (typeof d === 'number') return d < 1e12 ? d * 1000 : d;
+      const t = new Date(d).getTime();
+      if (Number.isFinite(t)) return t;
+    }
     const o = purchase?.originalTransactionDateIOS;
     if (typeof o === 'number' && o > 0) {
       return o < 1e12 ? o * 1000 : o;
     }
-    const d = purchase?.transactionDate ?? purchase?.purchaseDate;
-    if (d == null) return Date.now();
-    if (typeof d === 'number') return d < 1e12 ? d * 1000 : d;
-    const t = new Date(d).getTime();
-    return Number.isFinite(t) ? t : Date.now();
+    return Date.now();
+  }
+
+  /** onPurchaseSuccess / UI için anlamlı satın alma zamanı */
+  private getPurchaseTransactionTimeMs(purchase: any): number {
+    return this.getRecencyReferenceTimeMs(purchase);
   }
 
   private isTransactionRecentEnoughForNotify(purchase: any): boolean {
-    const tx = this.getPurchaseTransactionTimeMs(purchase);
+    const tx = this.getRecencyReferenceTimeMs(purchase);
     const age = Date.now() - tx;
     return age >= -120_000 && age <= RECENT_PURCHASE_MAX_AGE_MS;
+  }
+
+  /** iOS: Apple hâlâ geçerli abonelik bildiriyor (yenileme dahil) — Firestore süresi uzatılmalı */
+  private hasActiveSubscriptionExpiration(purchase: any): boolean {
+    const exp = purchase?.expirationDateIOS;
+    if (typeof exp !== 'number' || exp <= 0) return false;
+    const expMs = exp < 1e12 ? exp * 1000 : exp;
+    return expMs > Date.now() - 120_000;
+  }
+
+  private getExpirationDateMsFromPurchase(purchase: any): number | undefined {
+    const exp = purchase?.expirationDateIOS;
+    if (typeof exp !== 'number' || exp <= 0) return undefined;
+    return exp < 1e12 ? exp * 1000 : exp;
   }
 
   /**
@@ -167,20 +196,23 @@ class IAPService {
             this._processedPurchaseKeys.add(txKey);
           }
 
-          // requestPurchase: _isPurchasing true.
-          // Apple Subscription Store UI / gecikmeli listener: _isPurchasing false ama işlem tarihi yeniyse yaz.
-          // initConnection sonrası eski pending: tarih genelde eski → Firestore tetiklenmez.
-          const shouldNotify =
-            this._isPurchasing ||
-            this.isTransactionRecentEnoughForNotify(purchase);
+          // Kullanıcı akışı: requestPurchase veya yakın zamandaki işlem → alert göster.
+          // expirationDateIOS: Apple aktif abonelik (ilk satın alma gecikmesi + otomatik yenileme) → Firestore mutlaka güncelle.
+          const userInitiatedPurchase =
+            this._isPurchasing || this.isTransactionRecentEnoughForNotify(purchase);
+          const shouldSyncFirestore =
+            userInitiatedPurchase || this.hasActiveSubscriptionExpiration(purchase);
 
-          if (shouldNotify && this.onPurchaseSuccess) {
+          if (shouldSyncFirestore && this.onPurchaseSuccess) {
             this._isPurchasing = false;
+            const expirationDateMs = this.getExpirationDateMsFromPurchase(purchase);
             this.onPurchaseSuccess({
               transactionReceipt: purchase.transactionReceipt || '',
               productId,
               transactionId: String(purchase.transactionId ?? purchase.id ?? ''),
               purchaseDate: this.getPurchaseTransactionTimeMs(purchase),
+              ...(expirationDateMs != null ? { expirationDateMs } : {}),
+              silent: !userInitiatedPurchase,
             });
           } else {
             this._isPurchasing = false;
@@ -586,3 +618,33 @@ class IAPService {
 
 // Singleton instance
 export const iapService = new IAPService();
+
+/**
+ * Cihazdan gelen purchase kaydı: abonelik hâlâ geçerli kabul edilebilir mi.
+ * iOS: expirationDateIOS varsa (StoreKit 2) öncelik; yoksa işlem tarihine göre süre penceresi.
+ */
+export function isPurchaseActiveForSync(purchase: any): boolean {
+  const exp = purchase?.expirationDateIOS;
+  if (typeof exp === 'number' && exp > 0) {
+    const expMs = exp < 1e12 ? exp * 1000 : exp;
+    if (expMs > Date.now()) return true;
+  }
+  const now = Date.now();
+  const txDate = purchase?.transactionDate ?? purchase?.purchaseDate ?? 0;
+  let txTime = 0;
+  if (typeof txDate === 'number') {
+    txTime = txDate < 1e12 ? txDate * 1000 : txDate;
+  } else if (txDate) {
+    txTime = new Date(txDate).getTime();
+  }
+  if (!txTime) return true;
+  const pid = String(
+    purchase?.productId ?? purchase?.productIdentifier ?? purchase?.id ?? ''
+  );
+  const isYearly =
+    pid.toLowerCase().includes('yearly') || pid.toLowerCase().includes('year');
+  const maxDuration = isYearly
+    ? 365 * 24 * 60 * 60 * 1000
+    : 35 * 24 * 60 * 60 * 1000;
+  return now - txTime < maxDuration;
+}
