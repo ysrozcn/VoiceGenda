@@ -68,6 +68,10 @@ export interface PurchaseResult {
    * true: yalnızca Firestore güncelle (otomatik yenileme / gecikmeli senkron). Başarı popup'ı gösterme.
    */
   silent?: boolean;
+  /** App Store Server API / yenileme zinciri için */
+  originalTransactionId?: string;
+  /** iOS: Sandbox mu (sunucu ortamı seçimi) */
+  environmentIOS?: string | null;
 }
 
 class IAPService {
@@ -206,6 +210,11 @@ class IAPService {
           if (shouldSyncFirestore && this.onPurchaseSuccess) {
             this._isPurchasing = false;
             const expirationDateMs = this.getExpirationDateMsFromPurchase(purchase);
+            const originalTransactionId = String(
+              purchase.originalTransactionIdentifierIOS ??
+                purchase.originalTransactionId ??
+                ''
+            ).trim();
             this.onPurchaseSuccess({
               transactionReceipt: purchase.transactionReceipt || '',
               productId,
@@ -213,6 +222,10 @@ class IAPService {
               purchaseDate: this.getPurchaseTransactionTimeMs(purchase),
               ...(expirationDateMs != null ? { expirationDateMs } : {}),
               silent: !userInitiatedPurchase,
+              ...(originalTransactionId
+                ? { originalTransactionId }
+                : {}),
+              environmentIOS: purchase.environmentIOS ?? null,
             });
           } else {
             this._isPurchasing = false;

@@ -25,6 +25,7 @@ import {
   getUserPremiumStatus,
   getExpirationDateFromPurchase,
 } from '../services/premiumService';
+import { requestAppStoreServerSync } from '../services/appStoreServerSync';
 import { formatMonthlyEquivalentYearly } from '../utils/subscriptionDisplay';
 import {
   isSubscriptionStoreUISupported,
@@ -312,6 +313,10 @@ const SubscriptionScreen: React.FC = () => {
           await setUserPremium(user.uid, expiresAt);
           await refreshPremium({ optimistic: { isPremium: true } });
         }
+        void requestAppStoreServerSync({
+          originalTransactionId: result?.originalTransactionId,
+          environmentIOS: result?.environmentIOS,
+        });
       } catch (err) {
         console.error('[IAP] Premium Firestore kaydı hatası:', err);
       }

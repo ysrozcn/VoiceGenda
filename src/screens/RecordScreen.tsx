@@ -13,6 +13,9 @@ import {
   useWindowDimensions,
   Platform,
   Linking,
+  KeyboardAvoidingView,
+  ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
@@ -53,6 +56,7 @@ const RecordScreen: React.FC = () => {
   const [selectedTopicId, setSelectedTopicId] = useState('general');
   const [showTopicModal, setShowTopicModal] = useState(false);
   const [audioUri, setAudioUri] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   
   const recordingRef = useRef<Audio.Recording | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -63,6 +67,7 @@ const RecordScreen: React.FC = () => {
   const rippleOpacity1 = useRef(new Animated.Value(0.5)).current;
   const rippleOpacity2 = useRef(new Animated.Value(0.4)).current;
   const rippleOpacity3 = useRef(new Animated.Value(0.2)).current;
+  const saveInFlightRef = useRef(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -297,6 +302,7 @@ const RecordScreen: React.FC = () => {
   };
 
   const saveNote = async () => {
+    if (saveInFlightRef.current || isSaving) return;
     if (!audioUri) {
       Alert.alert(t('common.error'), t('record.noRecordingError'));
       return;
@@ -307,6 +313,9 @@ const RecordScreen: React.FC = () => {
       return;
     }
 
+    Keyboard.dismiss();
+    saveInFlightRef.current = true;
+    setIsSaving(true);
     try {
       const noteId = generateId();
       // Premium: cloud'a yükle; başarısız olursa local path kullanılır (fallback)
@@ -338,6 +347,9 @@ const RecordScreen: React.FC = () => {
     } catch (error) {
       console.error('Not kaydedilirken hata:', error);
       Alert.alert(t('common.error'), t('record.saveError'));
+    } finally {
+      saveInFlightRef.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -393,35 +405,18 @@ const RecordScreen: React.FC = () => {
     return <Text style={styles.idleHint}>{t('record.tapToStart')}</Text>;
   };
 
-  return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }, isTablet && styles.headerTablet]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeButton}>
-          <Ionicons name="close" size={isTablet ? 26 : 22} color={Colors.textSecondary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, isTablet && styles.headerTitleTablet]}>
-          {recordingStatus === 'idle' ? t('record.newRecord') : t('record.record')}
+  const renderRecorderBody = () => (
+    <>
+      {/* Status badge + süre */}
+      <View style={styles.statusArea}>
+        {statusBadge()}
+        <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>
+          {formatDuration(duration)}
         </Text>
-        <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Status badge + süre */}
-        <View style={styles.statusArea}>
-          {statusBadge()}
-          <Text style={[styles.durationText, isTablet && styles.durationTextTablet]}>
-            {formatDuration(duration)}
-          </Text>
-        </View>
-
-        {/* Mikrofon alanı */}
-        <View style={[styles.micArea, { height: RIPPLE_SIZE * 2.4 }]}>
+      {/* Mikrofon alanı */}
+      <View style={[styles.micArea, { height: RIPPLE_SIZE * 2.4 }]}>
           {/* Ripple dalgaları — sadece kayıt sırasında */}
           {recordingStatus === 'recording' && (
             <>
@@ -560,50 +555,92 @@ const RecordScreen: React.FC = () => {
             <View style={{ width: 72 }} />
           )}
         </View>
+    </>
+  );
 
-        {/* Not detayları — kayıt tamamlandığında */}
-        {recordingStatus === 'stopped' && (
-          <View style={[styles.detailsContainer, isTablet && styles.detailsContainerTablet]}>
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerLabel}>Not Bilgileri</Text>
-              <View style={styles.dividerLine} />
-            </View>
+  const noteDetailsForm = (
+    <View style={[styles.detailsContainer, isTablet && styles.detailsContainerTablet]}>
+      <View style={styles.dividerRow}>
+        <View style={styles.dividerLine} />
+        <Text style={styles.dividerLabel}>{t('record.noteInfoSection')}</Text>
+        <View style={styles.dividerLine} />
+      </View>
 
-            <TextInput
-              style={[styles.titleInput, isTablet && styles.titleInputTablet]}
-              placeholder={t('record.titlePlaceholder')}
-              placeholderTextColor={Colors.textMuted}
-              value={title}
-              onChangeText={setTitle}
-            />
+      <TextInput
+        style={[styles.titleInput, isTablet && styles.titleInputTablet]}
+        placeholder={t('record.titlePlaceholder')}
+        placeholderTextColor={Colors.textMuted}
+        value={title}
+        onChangeText={setTitle}
+      />
 
-            <TouchableOpacity
-              style={[styles.topicSelector, isTablet && styles.topicSelectorTablet]}
-              onPress={() => setShowTopicModal(true)}
-            >
-              <View style={styles.topicSelectorContent}>
-                <TopicIcon icon={selectedTopic?.icon} size={isTablet ? 22 : 18} color={selectedTopic?.color ?? Colors.textPrimary} />
-                <Text style={[styles.topicSelectorText, isTablet && styles.topicSelectorTextTablet]}>
-                  {selectedTopic?.name}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
-            </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.topicSelector, isTablet && styles.topicSelectorTablet]}
+        onPress={() => setShowTopicModal(true)}
+      >
+        <View style={styles.topicSelectorContent}>
+          <TopicIcon icon={selectedTopic?.icon} size={isTablet ? 22 : 18} color={selectedTopic?.color ?? Colors.textPrimary} />
+          <Text style={[styles.topicSelectorText, isTablet && styles.topicSelectorTextTablet]}>
+            {selectedTopic?.name}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
+      </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.saveButton, isTablet && styles.saveButtonTablet]}
-              onPress={saveNote}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="checkmark-circle" size={20} color={Colors.textPrimary} />
-              <Text style={[styles.saveButtonText, isTablet && styles.saveButtonTextTablet]}>
-                Notu Kaydet
-              </Text>
-            </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.saveButton, isTablet && styles.saveButtonTablet, isSaving && styles.saveButtonDisabled]}
+        onPress={saveNote}
+        activeOpacity={0.85}
+        disabled={isSaving}
+      >
+        <Ionicons name="checkmark-circle" size={20} color={Colors.textPrimary} />
+        <Text style={[styles.saveButtonText, isTablet && styles.saveButtonTextTablet]}>
+          {t('record.saveNoteButton')}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }, isTablet && styles.headerTablet]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeButton}>
+          <Ionicons name="close" size={isTablet ? 26 : 22} color={Colors.textSecondary} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, isTablet && styles.headerTitleTablet]}>
+          {recordingStatus === 'idle' ? t('record.newRecord') : t('record.record')}
+        </Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      {recordingStatus === 'stopped' ? (
+        <KeyboardAvoidingView
+          style={styles.keyboardAvoid}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 56 : 0}
+        >
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[styles.content, isTablet && styles.contentTablet, styles.contentWhenFormDocked]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {renderRecorderBody()}
+          </ScrollView>
+          <View style={[styles.detailsFooter, { paddingBottom: insets.bottom + 16 }]}>
+            {noteDetailsForm}
           </View>
-        )}
-      </ScrollView>
+        </KeyboardAvoidingView>
+      ) : (
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {renderRecorderBody()}
+        </ScrollView>
+      )}
 
       {/* Topic Modal */}
       <Modal
@@ -655,6 +692,13 @@ const RecordScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      <Modal visible={isSaving} transparent animationType="fade" statusBarTranslucent>
+        <View style={styles.savingOverlay} pointerEvents="auto">
+          <ActivityIndicator size="large" color={Colors.primary} />
+          <Text style={styles.savingOverlayText}>{t('record.savingNote')}</Text>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -697,16 +741,30 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
+  keyboardAvoid: {
+    flex: 1,
+  },
   content: {
     paddingHorizontal: 24,
     paddingBottom: 48,
     alignItems: 'center',
+  },
+  contentWhenFormDocked: {
+    paddingBottom: 20,
+    flexGrow: 1,
   },
   contentTablet: {
     paddingHorizontal: 60,
     maxWidth: 800,
     alignSelf: 'center',
     width: '100%',
+  },
+  detailsFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.border,
+    backgroundColor: Colors.background,
+    paddingHorizontal: 24,
+    paddingTop: 12,
   },
   // ─── Status + Duration ─────────────────────────────────────────────────────
   statusArea: {
@@ -978,6 +1036,21 @@ const styles = StyleSheet.create({
   saveButtonTablet: {
     padding: 22,
     borderRadius: 20,
+  },
+  saveButtonDisabled: {
+    opacity: 0.55,
+  },
+  savingOverlay: {
+    flex: 1,
+    backgroundColor: Colors.overlay,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 16,
+  },
+  savingOverlayText: {
+    fontSize: 16,
+    color: Colors.textPrimary,
+    fontWeight: '600',
   },
   saveButtonText: {
     fontSize: 17,

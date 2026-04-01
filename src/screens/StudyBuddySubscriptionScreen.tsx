@@ -24,6 +24,7 @@ import {
   getUserStudyBuddyStatus,
   getExpirationDateFromPurchase,
 } from '../services/premiumService';
+import { requestAppStoreServerSync } from '../services/appStoreServerSync';
 import {
   iapService,
   IOS_SUBSCRIPTION_STORE_PRODUCT_IDS_ORDERED,
@@ -135,6 +136,10 @@ const StudyBuddySubscriptionScreen: React.FC = () => {
             await setUserStudyBuddyPremium(user.uid, expiresAt);
             await refreshPremium({
               optimistic: { isPremium: true, isStudyBuddyPremium: true },
+            });
+            void requestAppStoreServerSync({
+              originalTransactionId: result?.originalTransactionId,
+              environmentIOS: result?.environmentIOS,
             });
           } catch (err) {
             console.error('[IAP] StudyBuddy Firestore kaydı hatası:', err);

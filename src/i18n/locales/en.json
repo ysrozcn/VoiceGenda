@@ -115,7 +115,10 @@
     "discardRecordingConfirm": "Are you sure you want to discard this recording?",
     "tapToStart": "Tap the button to start recording",
     "maxDurationReached": "Maximum Duration",
-    "maxDurationMessage": "60-minute recording limit reached. Recording has been stopped automatically."
+    "maxDurationMessage": "60-minute recording limit reached. Recording has been stopped automatically.",
+    "noteInfoSection": "Note details",
+    "savingNote": "Saving note…",
+    "saveNoteButton": "Save note"
   },
   "noteDetail": {
     "notFound": "Note not found",

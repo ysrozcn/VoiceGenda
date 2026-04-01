@@ -1,6 +1,9 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const crypto = require('crypto');
+const {
+  syncUserSubscriptionFromAppStore,
+} = require('./appStoreServerSync');
 
 admin.initializeApp();
 
@@ -64,3 +67,44 @@ exports.uploadBase64ToStorage = functions.https.onCall(async (request) => {
   const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodedPath}?alt=media&token=${downloadToken}`;
   return { downloadUrl };
 });
+
+/**
+ * App Store Server API ile aboneliği Apple tarafında doğrular ve Firestore'u günceller.
+ * İstemci: satın alma sonrası originalTransactionId ile çağırır (StoreKit).
+ *
+ * data: { originalTransactionId: string, sandbox?: boolean }
+ */
+exports.syncAppleSubscriptionFromAppStore = functions.https.onCall(
+  async (request) => {
+    const auth = await getAuthFromRequest(request);
+    if (!auth) {
+      throw new functions.https.HttpsError(
+        'unauthenticated',
+        'Oturum açmanız gerekiyor.'
+      );
+    }
+    const { originalTransactionId, sandbox } = request.data || {};
+    if (!originalTransactionId || typeof originalTransactionId !== 'string') {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'originalTransactionId gerekli.'
+      );
+    }
+    try {
+      return await syncUserSubscriptionFromAppStore(
+        auth.uid,
+        originalTransactionId.trim(),
+        !!sandbox
+      );
+    } catch (e) {
+      if (e.code === 'failed-precondition') {
+        throw new functions.https.HttpsError('failed-precondition', e.message);
+      }
+      console.error('[syncAppleSubscriptionFromAppStore]', e);
+      throw new functions.https.HttpsError(
+        'internal',
+        e.message || 'App Store Server API hatası'
+      );
+    }
+  }
+);

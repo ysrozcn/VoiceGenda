@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -75,12 +77,18 @@ const TabIcon: React.FC<TabIconProps> = ({ focused, iconName, iconNameFocused, l
   </View>
 );
 
+const TAB_BAR_RADIUS = 28;
+
 const MainTabs: React.FC = () => {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
+  const insets = useSafeAreaInsets();
   const { isPremium, isStudyBuddyPremium } = usePremium();
-  
+
+  /** Ana ekran alt çubuğu: home indicator üzerinde kalsın; kenardan yüzen cam (Liquid Glass) hissi */
+  const tabBarBottom = Math.max(insets.bottom, 8) + (isTablet ? 12 : 10);
+
   // StudyBuddy tab badge (icon only, no emoji)
   const getStudyBuddyBadge = () => {
     if (isStudyBuddyPremium) return undefined;
@@ -93,20 +101,52 @@ const MainTabs: React.FC = () => {
   // Tablet için tab bar genişliğini sınırla
   const tabBarMaxWidth = isTablet ? Math.min(width, 600) : width;
   const tabBarHorizontalMargin = isTablet ? (width - tabBarMaxWidth) / 2 : 0;
-  
+
+  const tabBarStyle = [
+    styles.tabBar,
+    {
+      bottom: tabBarBottom,
+      left: isTablet ? tabBarHorizontalMargin + 8 : 14,
+      right: isTablet ? tabBarHorizontalMargin + 8 : 14,
+      minHeight: 56,
+      paddingTop: 10,
+      paddingBottom: 12,
+      borderTopWidth: 0,
+      borderRadius: isTablet ? 24 : TAB_BAR_RADIUS,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: Colors.border + '99',
+      backgroundColor:
+        Platform.OS === 'ios' ? 'transparent' : 'rgba(17, 24, 39, 0.94)',
+      overflow: 'hidden' as const,
+      elevation: 12,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.35,
+      shadowRadius: 16,
+    },
+  ];
+
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarStyle: [
-          styles.tabBar,
-          isTablet && styles.tabBarTablet,
-          isTablet && {
-            marginHorizontal: tabBarHorizontalMargin,
-            borderRadius: 24,
-            bottom: 20,
-          }
-        ],
+        tabBarStyle,
+        tabBarBackground:
+          Platform.OS === 'ios'
+            ? () => (
+                <BlurView
+                  tint="dark"
+                  intensity={88}
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      borderRadius: isTablet ? 24 : TAB_BAR_RADIUS,
+                      overflow: 'hidden',
+                    },
+                  ]}
+                />
+              )
+            : undefined,
         tabBarShowLabel: false,
         tabBarItemStyle: isTablet ? styles.tabBarItemTablet : undefined,
       }}
@@ -291,26 +331,9 @@ const AppNavigator: React.FC = () => {
 
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: Colors.backgroundSecondary,
-    borderTopColor: Colors.border,
-    borderTopWidth: 1,
-    height: 80,
-    paddingBottom: 20,
-    paddingTop: 10,
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    elevation: 0,
-    shadowOpacity: 0,
   },
-  tabBarTablet: {
-    height: 70,
-    paddingBottom: 12,
-    paddingTop: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
+  tabBarTablet: {},
   tabBarItemTablet: {
     paddingHorizontal: 16,
   },

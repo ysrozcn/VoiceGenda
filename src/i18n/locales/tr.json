@@ -115,7 +115,10 @@
     "discardRecordingConfirm": "Kaydı silmek istediğinizden emin misiniz?",
     "tapToStart": "Kayda başlamak için butona tıklayın",
     "maxDurationReached": "Maksimum Süre",
-    "maxDurationMessage": "60 dakikalık kayıt limitine ulaşıldı. Kayıt otomatik olarak durduruldu."
+    "maxDurationMessage": "60 dakikalık kayıt limitine ulaşıldı. Kayıt otomatik olarak durduruldu.",
+    "noteInfoSection": "Not bilgileri",
+    "savingNote": "Not kaydediliyor…",
+    "saveNoteButton": "Notu Kaydet"
   },
   "noteDetail": {
     "notFound": "Not bulunamadı",
